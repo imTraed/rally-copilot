@@ -1,121 +1,128 @@
-# 🏁 Rally Copilot — Copiloto GPS Off-Road & Modo Fantasma
+# Rally Copilot
 
-Sistema integral de navegación para Rally Raid con detección de fuera de ruta, spam de alertas para relojes inteligentes (Infinix Watch 1, HK10 Pro Max) y modo fantasma estilo videojuego contra tiempos de rivales.
+Open-source off-road GPS copilot for rally raid: off-route detection, ghost mode against rival times, smartwatch alerts, GPX and Wikiloc routes.
 
----
+[English](#english) | [Español](#español)
 
-## 🚀 Inicio Rápido (En 1 minuto)
-
-### Opción 1: Ejecutar la App Interactiva con Mapa Completo
-1. Haz doble clic en **`iniciar_rally.bat`** (o ejecuta en terminal `python app.py`).
-2. Se abrirá el servidor en el puerto **`8055`**:
-   - En tu PC: [`http://localhost:8055`](http://localhost:8055)
-   - En tu Teléfono / Tablet (conectado al mismo Wi-Fi): `http://[TU-IP-LOCAL]:8055`
-3. ¡Listo! Verás el mapa off-road cargado con la ruta demo de 48 km en Tungurahua/Llanganates y todos los controles listos.
+<p align="center">
+  <img src="screenshots/desktop.png" alt="Rally Copilot on desktop" width="72%">
+  <img src="screenshots/mobile.png" alt="Rally Copilot on mobile" width="24%">
+</p>
 
 ---
 
-## 📍 ¿Cómo poner tu archivo GPX para marcar la ruta?
+## English
 
-Tienes **3 formas directas** de cargar tu archivo:
+Rally Copilot is a navigation system built for off-road racing. You load the official route (GPX or a Wikiloc link) and it guides you along the track. It warns you the moment you leave it and tells you how fast you need to go to beat the rival ahead of you.
 
-1. **Copiar tu archivo a la carpeta `rutas/`**:
-   - Copia tu archivo (ej. `mi_ruta.gpx`) dentro de `GPS/rutas/`.
-   - Abre la app, toca **📂 Cargar** y selecciona tu archivo del menú desplegable.
-2. **Arrastrar y soltar (Drag & Drop)**:
-   - Arrastra tu archivo `.gpx` desde tu explorador de Windows directamente sobre el mapa de la app.
-3. **Selector de archivos en pantalla**:
-   - Toca el botón **📂 Cargar** → Toca en la zona de subida y elige tu archivo desde tu PC o teléfono.
+It runs as a web app / PWA served by a small Python backend, and there is also a native Android project.
 
----
+### Features
 
-## 🗺️ Mapa Off-Road Profesional (1er, 2do y 3er Nivel)
+- **Off-road maps**: satellite, topographic (contour lines), trails and tracks (CyclOSM) and street layers. Tiles you view are cached so the map keeps working without signal.
+- **"That's not the route!" detection**: 40 m tolerance from the official track and 3 consecutive readings needed before the alarm fires, so GPS bounces in canyons don't cause false alarms. A compass needle points back to the closest point of the route ("Go back 85 m south"), and a siren is synthesized with the Web Audio API.
+- **Smartwatch alerts**: notifications every 6 seconds with unique IDs, so Android doesn't group them and the watch (Infinix Watch 1, HK10 Pro Max) keeps vibrating until you are back on track.
+- **Ghost mode**: compares your position and time against official checkpoint times (CSV) and shows the live gap (`+02:15`) and the average speed you need to catch the next rival.
+- **Automatic race targets**: imports published race results, projects your position at the end of the next stage and sets the next place up as your target.
+- **Normal navigation**: search places, mark points, up to six stops, favorites, GPX import/export and track recording.
+- **Built-in simulator**: drive the route virtually, force an 85 m detour and watch the full alarm flow from your desk.
+- **Native Android project**: map in a hardware-accelerated WebView, foreground GPS service with WakeLock, high-priority notification channel and Wikiloc route import.
 
-El visor de mapas incluye selector de capas en la esquina superior derecha:
-- **🚵 Trochas & Senderos (CyclOSM)**: Muestra caminos rurales de 3er nivel (`highway=track` clasificados de grado 1 a 5: pavimentado, lastre, tierra, lodo), senderos (`path`), huellas y caminos de herradura.
-- **⛰️ Topográfico & Curvas (OpenTopoMap)**: Relieve 3D con curvas de nivel, altitudes, quebradas y pasos de montaña.
-- **🛰️ Satélite HD (Esri World Imagery)**: Fotografías satelitales de alta resolución para navegar en dunas, páramos y desiertos donde no existen caminos dibujados.
-- **🗺️ Callejero (OpenStreetMap)**: Vías de 1er nivel (carreteras/autopistas) y 2do nivel (secundarias).
-- **💾 Modo Offline**: El Service Worker (`sw.js`) almacena en caché las teselas del mapa que navegues para que funcionen en el monte sin señal de celular.
+### Tech stack
 
----
+| Layer | Technology |
+|---|---|
+| Backend | Python, Flask (tile proxy and cache, race results API) |
+| Web / PWA | JavaScript, MapLibre GL, Service Worker, Web Audio API |
+| Android | Java, Gradle, WebView, foreground service |
+| Tests | Python (unittest), Node test scripts, Java (`CoreTest`) |
 
-## ⚠️ Detección "¡Esa no es la ruta!"
+### Getting started
 
-- **Margen de tolerancia**: 40 metros de la traza oficial.
-- **Filtro anti falsos positivos**: Requiere **3 lecturas seguidas** fuera de ruta para activar la alarma (evita que rebotes de señal en cañones disparen alarmas falsas).
-- **Indicador de retorno**: Muestra una **aguja de brújula dinámica** que apunta exactamente al punto más cercano de la ruta con la distancia y el rumbo cardinal (ej. *Vuelve 85 m hacia el Sur*).
-- **Alarma sonora**: Sirena de frecuencia pulsante sintetizada en Web Audio API (no requiere archivos de audio externos y suena alto en el casco/parlante).
-- **Recuperación**: Requiere 2 lecturas consecutivas dentro de la traza para confirmar **"✅ ¡DE VUELTA EN RUTA!"** y apagar la alarma.
+```bash
+pip install flask
+python app.py
+```
 
----
+Open `http://localhost:8055` on your PC, or `http://<your-local-ip>:8055` on your phone (same Wi-Fi). On Windows you can also double-click `iniciar_rally.bat`.
 
-## ⌚ Alertas al Reloj Inteligente (Infinix Watch 1 & HK10 Pro Max)
+Load a route by copying a `.gpx` file into `rutas/`, dragging it onto the map, or pasting a Wikiloc link into the search bar.
 
-Los relojes como el Infinix Watch 1 y HK10 Pro Max replican las notificaciones del teléfono vía Bluetooth:
-- **Spam controlado cada 6 segundos**: La app despacha notificaciones con un ID único incremental (`rally_off_10001`, `rally_off_10002`...) para que el sistema Android no las agrupe silenciosamente y fuerce al reloj a **vibrar repetidamente**.
-- **Texto dinámico**: Cada aviso incluye la distancia actual, dirección cardinal y hora exacta para evitar que el reloj descarte el mensaje por ser idéntico.
-- **Botón "🔔 Probar reloj"**: Envía 3 avisos de prueba espaciados por 6s para verificar la vibración en tu muñeca sin salir de casa.
-- **Parada automática**: Al volver a la ruta, se cancela el spam y se envía un aviso final de confirmación en verde.
+To build the Android app, open the `android/` folder in Android Studio.
 
----
-
-## ⏱️ Modo Fantasma (Tiempos de Organizadores / Estilo Videojuego)
-
-Compara tu posición y hora en carrera contra los tiempos oficiales por checkpoint:
-- **Formato CSV**: Archivo en `ejemplos/tiempos_ejemplo.csv` con columnas `dorsal,piloto,checkpoint,km,hora`.
-- **Cálculo de brecha en vivo**:
-  - `+02:15 min`: Vas 2 minutos y 15 segundos detrás del rival seleccionado.
-  - `-01:10 min`: Vas liderando con 1 minuto y 10 segundos de ventaja.
-- **Velocidad promedio requerida**:
-  $$v_{requerida} = \frac{\text{Distancia al siguiente CP}}{T_{rival\_en\_CP} - T_{actual}}$$
-  Te indica en el HUD: *“Próximo: CP2 en 4.5 km · necesitas 74 km/h (+12 km/h sobre tu ritmo) para cazarlo”*.
-
----
-
-## 🎮 Simulador GPS Incorporado
-
-¿Quieres probarlo sentado en tu escritorio?
-1. Toca **`▶ Simular`** en la barra del simulador: el piloto virtual empezará a recorrer la ruta GPX a 65 km/h.
-2. Toca **`↪ Desviarme 85m`**: el vehículo virtual se desviará a una trocha lateral. Tras 3 lecturas verás la pantalla en rojo con la sirena, la flecha de retorno y las notificaciones saltando en el reloj.
-3. Toca **`↩ Volver`**: el vehículo regresa a la traza, la alarma se apaga y aparece el cartel verde de regreso.
-
----
-
-## 📱 Proyecto Android Nativo (`android/`)
-
-En la carpeta `android/` tienes el proyecto nativo completo de Android listo para abrir en **Android Studio**:
-- `RallyMapActivity.java`: Pantalla completa con el mapa off-road integrado en WebView con aceleración por hardware y pantalla siempre encendida (`FLAG_KEEP_SCREEN_ON`).
-- `RallyService.java`: Servicio en primer plano con `LocationListener` y `WakeLock` que mantiene el GPS y los avisos vivos incluso con la pantalla apagada.
-- `RallyNotifier.java`: Canal de notificaciones de máxima prioridad (`IMPORTANCE_HIGH` / `CATEGORY_ALARM`).
-- `CoreTest.java`: 22 pruebas unitarias de la lógica matemática pasan al 100%.
-
----
-
-## 📂 Estructura de Carpetas
+### Project structure
 
 ```
-GPS/
-├── app.py                      # Servidor backend Python (API y mapa)
-├── iniciar_rally.bat           # Lanzador directo de 1 clic para Windows
-├── rutas/                      # Carpeta donde colocas tus archivos .gpx
-│   └── rally_prueba.gpx        # GPX de prueba (Especial 48 km en Tungurahua)
-├── web/                        # Aplicación web / PWA con mapa Leaflet
-│   ├── index.html              # Interfaz Cockpit HUD de carrera
-│   ├── app.js                  # Motor geodésico, detector, modo fantasma y reloj
-│   ├── style.css               # Estilos de alto contraste para visibilidad con sol
-│   ├── manifest.json           # Manifiesto PWA instalable en celular
-│   └── sw.js                   # Service Worker para funcionamiento offline
-├── ejemplos/
-│   └── tiempos_ejemplo.csv     # CSV de tiempos de organizadores (dorsal 12, 7...)
-├── android/                    # Proyecto nativo Gradle para Android Studio
-│   ├── app/src/main/java/app/rally/
-│   │   ├── RallyMapActivity.java
-│   │   ├── RallyService.java
-│   │   ├── RallyNotifier.java
-│   │   └── core/ (Geo, GpxParser, OffRouteDetector, GhostTracker...)
-│   └── build.gradle
-├── java/                       # Código fuente Java puro
-└── test/
-    └── CoreTest.java           # Pruebas unitarias de cálculo geodésico
+app.py               Python backend (tiles, cache, race results)
+navigation_api.py    Routing and search API
+race_results.py      Race results import
+web/                 Web app / PWA (map, cockpit HUD, ghost mode)
+android/             Native Android project (Gradle)
+java/                Pure Java core (geodesy, GPX, off-route, ghost)
+rutas/               GPX routes
+ejemplos/            Example checkpoint times (CSV)
+test/                Tests
 ```
+
+### Contributing
+
+The goal is to turn this into a complete GPS for off-road riders and drivers, and an add-on for Wikiloc routes. Issues and pull requests are welcome.
+
+---
+
+## Español
+
+Rally Copilot es un sistema de navegación pensado para carreras off-road. Cargas la ruta oficial (GPX o un enlace de Wikiloc) y te guía por la traza. Te avisa en el momento en que te sales y te dice a qué velocidad tienes que ir para superar al rival que va delante.
+
+Funciona como app web / PWA servida por un pequeño backend en Python, y además tiene un proyecto nativo de Android.
+
+### Funciones
+
+- **Mapas off-road**: capas satelital, topográfica (curvas de nivel), trochas y senderos (CyclOSM) y callejero. Las teselas que ves se guardan en caché para que el mapa funcione sin señal.
+- **Detección "¡Esa no es la ruta!"**: tolerancia de 40 m respecto a la traza oficial y 3 lecturas seguidas antes de activar la alarma, para que los rebotes del GPS en cañones no den falsas alarmas. Una aguja de brújula apunta al punto más cercano de la ruta ("Vuelve 85 m hacia el Sur") y una sirena se genera con la Web Audio API.
+- **Alertas al reloj**: notificaciones cada 6 segundos con ID único, para que Android no las agrupe y el reloj (Infinix Watch 1, HK10 Pro Max) siga vibrando hasta que vuelvas a la ruta.
+- **Modo fantasma**: compara tu posición y hora con los tiempos oficiales por checkpoint (CSV) y muestra la brecha en vivo (`+02:15`) y la velocidad promedio que necesitas para alcanzar al siguiente rival.
+- **Objetivos automáticos de carrera**: importa los resultados publicados, proyecta tu puesto al final del siguiente prime y te pone como objetivo subir un puesto.
+- **Navegación normal**: búsqueda de lugares, marcar puntos, hasta seis paradas, favoritos, importar/exportar GPX y grabar tu recorrido.
+- **Simulador incorporado**: recorre la ruta de forma virtual, fuerza un desvío de 85 m y mira todo el flujo de la alarma desde tu escritorio.
+- **Proyecto Android nativo**: mapa en WebView con aceleración por hardware, servicio de GPS en primer plano con WakeLock, canal de notificaciones de máxima prioridad e importación de rutas de Wikiloc.
+
+### Tecnologías
+
+| Capa | Tecnología |
+|---|---|
+| Backend | Python, Flask (proxy y caché de teselas, API de resultados) |
+| Web / PWA | JavaScript, MapLibre GL, Service Worker, Web Audio API |
+| Android | Java, Gradle, WebView, servicio en primer plano |
+| Pruebas | Python (unittest), scripts de Node, Java (`CoreTest`) |
+
+### Cómo empezar
+
+```bash
+pip install flask
+python app.py
+```
+
+Abre `http://localhost:8055` en tu PC, o `http://<tu-ip-local>:8055` en el teléfono (misma red Wi-Fi). En Windows también puedes hacer doble clic en `iniciar_rally.bat`.
+
+Para cargar una ruta copia un `.gpx` en `rutas/`, arrástralo sobre el mapa o pega un enlace de Wikiloc en la barra de búsqueda.
+
+Para compilar la app de Android abre la carpeta `android/` en Android Studio.
+
+### Estructura
+
+```
+app.py               Backend en Python (teselas, caché, resultados)
+navigation_api.py    API de rutas y búsqueda
+race_results.py      Importación de resultados de carrera
+web/                 App web / PWA (mapa, HUD, modo fantasma)
+android/             Proyecto Android nativo (Gradle)
+java/                Núcleo en Java puro (geodesia, GPX, fuera de ruta, fantasma)
+rutas/               Rutas GPX
+ejemplos/            Tiempos de ejemplo por checkpoint (CSV)
+test/                Pruebas
+```
+
+### Contribuir
+
+La meta es convertirlo en un GPS completo para pilotos off-road y en un complemento para las rutas de Wikiloc. Se aceptan issues y pull requests.
