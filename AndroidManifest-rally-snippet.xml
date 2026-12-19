@@ -1,0 +1,77 @@
+<!--
+  PEGAR dentro de android/app/src/main/AndroidManifest.xml de tu fork de CoMaps.
+  Los <uses-permission> van fuera de <application>; el resto, dentro. Si CoMaps ya declara
+  alguno de los permisos (ubicación, internet), no lo repitas.
+-->
+
+<!-- ===== Permisos (fuera de <application>) ===== -->
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+
+<!-- ===== Dentro de <application> ===== -->
+
+<!-- Pantalla de control. Tiene su propio icono para probar sin tocar el mapa de CoMaps. -->
+<activity
+    android:name="app.rally.RallyActivity"
+    android:exported="true"
+    android:label="Rally Copilot"
+    android:launchMode="singleTop"
+    android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+</activity>
+
+<!-- Recibe enlaces de Wikiloc compartidos y archivos .gpx -->
+<activity
+    android:name="app.rally.ImportActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:label="Rally Copilot"
+    android:theme="@android:style/Theme.Translucent.NoTitleBar">
+
+    <!-- Compartir un enlace (WhatsApp, navegador, app de Wikiloc) -->
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+    </intent-filter>
+
+    <!-- Compartir un archivo GPX -->
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/gpx+xml" />
+        <data android:mimeType="application/octet-stream" />
+    </intent-filter>
+
+    <!-- "Abrir con" un archivo GPX -->
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="content" />
+        <data android:scheme="file" />
+        <data android:mimeType="application/gpx+xml" />
+        <data android:mimeType="application/gpx" />
+        <data android:mimeType="application/octet-stream" />
+        <data android:mimeType="text/xml" />
+    </intent-filter>
+</activity>
+
+<activity
+    android:name="app.rally.WikilocActivity"
+    android:exported="false"
+    android:label="Wikiloc"
+    android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+
+<service
+    android:name="app.rally.RallyService"
+    android:exported="false"
+    android:foregroundServiceType="location" />

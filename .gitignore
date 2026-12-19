@@ -1,0 +1,17 @@
+# Herramientas y binarios de terceros
+.android-tools/
+*.apk
+osmand-rea-evidence.json
+# Generados / cache
+cache_mapas/
+dist/
+__pycache__/
+*.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks
+# Tracks personales
+Tc3 y Prime nocturno.gpx
