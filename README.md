@@ -68,6 +68,12 @@ test/                Tests
 
 The goal is to turn this into a complete GPS for off-road riders and drivers, and an add-on for Wikiloc routes. Issues and pull requests are welcome.
 
+### License
+
+Rally Copilot is free software licensed under the [GNU General Public License v3.0](LICENSE). You can use, study, modify and share it, but any distributed version must also be open source under GPL-3.0.
+
+Copyright (C) 2026 Joshua Jácome
+
 ---
 
 ## Español
@@ -126,3 +132,9 @@ test/                Pruebas
 ### Contribuir
 
 La meta es convertirlo en un GPS completo para pilotos off-road y en un complemento para las rutas de Wikiloc. Se aceptan issues y pull requests.
+
+### Licencia
+
+Rally Copilot es software libre bajo la [Licencia Pública General GNU v3.0](LICENSE). Puedes usarlo, estudiarlo, modificarlo y compartirlo, pero cualquier versión que distribuyas también debe ser de código abierto bajo GPL-3.0.
+
+Copyright (C) 2026 Joshua Jácome
