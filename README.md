@@ -21,7 +21,10 @@ It runs as a web app / PWA served by a small Python backend, and there is also a
 
 - **Off-road maps**: satellite, topographic (contour lines), trails and tracks (CyclOSM) and street layers. Tiles you view are cached so the map keeps working without signal.
 - **"That's not the route!" detection**: 40 m tolerance from the official track and 3 consecutive readings needed before the alarm fires, so GPS bounces in canyons don't cause false alarms. A compass needle points back to the closest point of the route ("Go back 85 m south"), and a siren is synthesized with the Web Audio API.
-- **Smartwatch alerts**: notifications every 6 seconds with unique IDs, so Android doesn't group them and the watch (Infinix Watch 1, HK10 Pro Max) keeps vibrating until you are back on track.
+- **Alerts on any smartwatch**: works with any watch or band whose app mirrors phone notifications, no expensive brand needed. The Android app keeps watching the route with the screen off or while you use another app. You choose the tolerance (25–150 m), how insistent it is, and a plain-text mode for basic watches. It also warns you if GPS is lost.
+- **Wikiloc Premium companion**: share a trail from the Wikiloc app to Rally Copilot, download the GPX with your own Premium account and it loads by itself. Not affiliated with Wikiloc; it does not bypass the subscription.
+- **Share a route**: send the loaded GPX to someone else; they open it in Rally Copilot and get the same alerts on their watch.
+- **Elevation profile**: climb, descent and progress along the route.
 - **Ghost mode**: compares your position and time against official checkpoint times (CSV) and shows the live gap (`+02:15`) and the average speed you need to catch the next rival.
 - **Automatic race targets**: imports published race results, projects your position at the end of the next stage and sets the next place up as your target.
 - **Normal navigation**: search places, mark points, up to six stops, favorites, GPX import/export and track recording.
@@ -86,7 +89,10 @@ Funciona como app web / PWA servida por un pequeño backend en Python, y además
 
 - **Mapas off-road**: capas satelital, topográfica (curvas de nivel), trochas y senderos (CyclOSM) y callejero. Las teselas que ves se guardan en caché para que el mapa funcione sin señal.
 - **Detección "¡Esa no es la ruta!"**: tolerancia de 40 m respecto a la traza oficial y 3 lecturas seguidas antes de activar la alarma, para que los rebotes del GPS en cañones no den falsas alarmas. Una aguja de brújula apunta al punto más cercano de la ruta ("Vuelve 85 m hacia el Sur") y una sirena se genera con la Web Audio API.
-- **Alertas al reloj**: notificaciones cada 6 segundos con ID único, para que Android no las agrupe y el reloj (Infinix Watch 1, HK10 Pro Max) siga vibrando hasta que vuelvas a la ruta.
+- **Alertas en cualquier reloj**: sirve cualquier reloj o pulsera cuya app muestre las notificaciones del teléfono, sin pagar una marca cara. La app de Android sigue vigilando con la pantalla apagada o mientras usas otra app. Eliges la tolerancia (25–150 m), la insistencia y un modo de texto simple para relojes básicos. También avisa si se pierde el GPS.
+- **Complemento de Wikiloc Premium**: comparte una ruta desde la app de Wikiloc a Rally Copilot, descarga el GPX con tu cuenta Premium y se carga solo. No está afiliado a Wikiloc ni salta la suscripción.
+- **Compartir ruta**: envía el GPX cargado a otra persona; lo abre en Rally Copilot y recibe los mismos avisos en su reloj.
+- **Perfil de altitud**: subida, bajada y avance sobre la ruta.
 - **Modo fantasma**: compara tu posición y hora con los tiempos oficiales por checkpoint (CSV) y muestra la brecha en vivo (`+02:15`) y la velocidad promedio que necesitas para alcanzar al siguiente rival.
 - **Objetivos automáticos de carrera**: importa los resultados publicados, proyecta tu puesto al final del siguiente prime y te pone como objetivo subir un puesto.
 - **Navegación normal**: búsqueda de lugares, marcar puntos, hasta seis paradas, favoritos, importar/exportar GPX y grabar tu recorrido.

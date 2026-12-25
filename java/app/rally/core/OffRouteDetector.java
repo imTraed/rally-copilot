@@ -48,6 +48,13 @@ public final class OffRouteDetector {
 
     public Status last() { return last; }
 
+    /** Cambia la tolerancia sin perder el avance ni el estado actual. */
+    public void setTolerance(double meters) {
+        offM = meters;
+        backM = meters * 0.625;                    // misma proporción que 40 -> 25 m
+        maxAccuracyM = Math.max(50, meters);
+    }
+
     public Status update(double lat, double lon, double accuracyM) {
         // Mala precisión: no cambiar el estado, devolver el anterior marcado como ignorado
         if (accuracyM > maxAccuracyM) {

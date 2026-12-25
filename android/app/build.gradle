@@ -10,8 +10,8 @@ android {
         applicationId "app.rally.copilot"
         minSdk 23
         targetSdk 34
-        versionCode 2
-        versionName "1.1.0-prueba"
+        versionCode 3
+        versionName "1.2.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -27,6 +27,13 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// La interfaz se edita en /web. Copiarla en cada compilación evita que el APK salga con una versión vieja.
+tasks.register('syncWeb', Sync) {
+    from rootProject.file('../web')
+    into file('src/main/assets/web')
+}
+preBuild.dependsOn 'syncWeb'
 
 dependencies {
     implementation 'androidx.core:core:1.12.0'

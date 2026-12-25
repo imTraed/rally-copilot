@@ -17,7 +17,8 @@ class RallyCockpit {
   }
   hideHome(){}
   home(){this.$('customize-panel').hidden=false;}
-  prepareRally(){this.$('customize-panel').hidden=true;this.setupActive=true;this.app.navigation.showPanel(false);this.app.openModal(true);this.refresh();}
+  prepareRally(){this.routeDialog(false);this.$('route-picker').open=!this.app.route;this.$('customize-panel').hidden=true;this.setupActive=true;this.app.navigation.showPanel(false);this.app.openModal(true);this.refresh();}
+  routeDialog(race){this.$('route-main-view').hidden=race;this.$('route-tools').hidden=race;this.$('race-options').hidden=!race;this.$('race-options').open=race;this.$('route-dialog-back').hidden=!race;this.$('route-dialog-title').textContent=race?'Mi carrera':'Mi ruta';this.$('modal-load').querySelector('.modal-box').scrollTop=0;}
   startRally(){
     if(!this.app.route){this.$('setup-start-status').textContent='Elige primero tu archivo GPX.';return;}
     if(this.app.simulating)this.app.stopSimulation();
@@ -32,8 +33,8 @@ class RallyCockpit {
     if(!this.app.simulating)this.app.startSimulation();this.enterDrive('demo');this.$('sim-toolbar').hidden=false;
     this.say('Simulación iniciada. Ajusta la velocidad para probar.','demo',true);
   }
-  enterDrive(mode){this.mode=mode;this.driving=true;this.hideHome();document.body.classList.add('focus-driving');this.$('drive-status').hidden=false;this.$('sim-toolbar').hidden=mode!=='demo';if(this.preferences.follow)this.center();this.refresh();}
-  exitDrive(){this.driving=false;document.body.classList.remove('focus-driving');this.$('drive-status').hidden=true;clearTimeout(this.recenterTimer);}
+  enterDrive(mode){this.mode=mode;this.driving=true;this.app.trail?.setMode(mode);this.hideHome();document.body.classList.add('focus-driving');this.$('drive-status').hidden=false;this.$('sim-toolbar').hidden=mode!=='demo';if(this.preferences.follow)this.center();this.refresh();}
+  exitDrive(){this.driving=false;this.app.trail?.setMode(null);document.body.classList.remove('focus-driving');this.$('drive-status').hidden=true;clearTimeout(this.recenterTimer);}
   center(){const app=this.app;app.followVehicle=true;app.dom.btnFollow.classList.add('active');if(this.lastFixAt || app.simulating)app.map.easeTo({center:[app.currentLon,app.currentLat],zoom:Math.max(15,app.map.getZoom()),pitch:app.cockpit3D?50:0,duration:500});}
   say(text,key,urgent=false){if(!this.driving||!this.voice||this.app.siren.muted||(!window.AndroidRally?.speak&&(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window))))return;if(key===this.lastSpoken)return;const now=Date.now();if(!urgent&&now-this.lastSpeechAt<8000)return;if(window.AndroidRally?.speak){AndroidRally.speak(text);this.lastSpoken=key;this.lastSpeechAt=now;return;}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='es';utterance.rate=1;window.speechSynthesis.speak(utterance);this.lastSpoken=key;this.lastSpeechAt=now;}
   position(){
@@ -43,14 +44,15 @@ class RallyCockpit {
   }
   refresh(){
     const app=this.app, route=app.route;
-    this.$('setup-route-name').textContent=route?route.name:'Todavía no has cargado una ruta';
-    this.$('setup-route-detail').textContent=route?`${(route.totalM/1000).toFixed(1)} km · avisos automáticos si te apartas`:'Toca el recuadro para elegir el GPX de tu salida.';
-    this.$('setup-start').disabled=!route;
+    this.$('setup-route-name').textContent=route?route.name:'Elige tu recorrido';
+    this.$('setup-route-detail').textContent=route?`${(route.totalM/1000).toFixed(1)} km de recorrido`:'Carga un archivo GPX para comenzar.';
+    this.$('setup-start').disabled=!route;this.$('route-picker-label').textContent=route?'Cambiar ruta':'Elegir ruta';
+    if(route&&this.previousRoute!==route){this.previousRoute=route;this.$('route-picker').open=false;this.$('setup-start-status').textContent='';}
     if(this.pendingDemo && route)this.demo();
-    this.$('settings-stop').hidden=!(this.driving||app.simulating||app.navigation.active||app.watchId!==null);
+    this.$('settings-stop').hidden=!(this.driving||app.simulating||app.navigation.active||app.watchId!==null||app.trail?.guardOn);
     this.$('route-action').hidden=!route||this.driving||app.navigation.active;
     this.$('route-action-name').textContent=route?.name||'';
-    this.$('settings-sound').textContent=app.siren.muted?'Activar sonido':'Sonido activado';
+    this.$('settings-sound').textContent=app.siren.muted?'Activar sonido':'Silenciar sonido';
     document.body.classList.toggle('show-race-tower',Boolean(this.preferences.rivals&&app.race?.enabled));
     if(!this.driving)return;
     const status=this.$('drive-status');
@@ -80,7 +82,7 @@ class RallyCockpit {
   initMapInterface(){
     const app=this.app,nav=app.navigation;
     document.body.classList.add('map-first');
-    this.preferences={rivals:false,speed:true,distance:true,route:false,color:'#0059d6',width:6,tilt:false,follow:true,layer:'satellite'};
+    this.preferences={rivals:false,speed:true,distance:true,route:false,color:'#ff6a13',width:6,tilt:false,follow:true,layer:'satellite'};
     try{Object.assign(this.preferences,JSON.parse(localStorage.getItem('rally-display')||'{}'));}catch(_){}
     this.$('map-search-slot').append(this.$('nav-search-form'));
     this.$('nav-query').setAttribute('aria-label','Buscar lugar o enlace de Wikiloc');
@@ -89,13 +91,15 @@ class RallyCockpit {
     for(const child of [...panel.children])if(child.tagName!=='HEADER'&&!['nav-selected','nav-search-results','nav-status','nav-start'].includes(child.id))options.append(child);
     panel.append(options);
     this.$('settings-map-slot').append(this.$('select-layer-style'));
-    this.$('nav-search-form').onsubmit=e=>{e.preventDefault();const q=this.$('nav-query').value.trim();if(/^https?:/i.test(q)){this.prepareRally();this.$('wikiloc-import').open=true;this.$('wikiloc-url').value=q;this.prepareWikiloc();}else{this.$('customize-panel').hidden=true;nav.showPanel(true);nav.search();}};
+    this.$('nav-search-form').onsubmit=e=>{e.preventDefault();const q=this.$('nav-query').value.trim();if(/^https?:/i.test(q)){this.prepareRally();this.$('route-picker').open=true;this.$('wikiloc-import').open=true;this.$('wikiloc-url').value=q;this.prepareWikiloc();}else{this.$('customize-panel').hidden=true;nav.showPanel(true);nav.search();}};
     this.$('open-customize').onclick=()=>{this.$('customize-panel').hidden=!this.$('customize-panel').hidden;nav.showPanel(false);app.openModal(false);};
     this.$('close-customize').onclick=()=>{this.$('customize-panel').hidden=true;};
+    this.$('route-dialog-back').onclick=()=>this.routeDialog(false);
+    this.$('drop-zone').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.$('file-gpx-input').click();}};
     this.$('map-import').onclick=()=>this.prepareRally();
     this.$('map-center').onclick=()=>{if(!app.simulating&&app.watchId===null)app.toggleLiveGps();this.preferences.follow=true;this.$('pref-follow').checked=true;this.savePreferences();this.center();};
     this.$('route-action-start').onclick=()=>this.startRally();
-    this.$('settings-race').onclick=()=>{this.prepareRally();this.$('race-options').open=true;this.$('race-options').scrollIntoView({block:'start'});};
+    this.$('settings-race').onclick=()=>{this.prepareRally();this.routeDialog(true);};
     this.$('settings-sim').onclick=()=>{this.$('customize-panel').hidden=true;app.openModal(false);if(app.simulating)this.$('sim-toolbar').hidden=false;else this.demo();};
     this.$('settings-sound').onclick=()=>{app.dom.btnMute.click();if(app.siren.muted){window.speechSynthesis?.cancel();window.AndroidRally?.stopSpeech?.();}this.refresh();};
     this.$('settings-stop').onclick=()=>{this.pendingDestination=false;if(app.simulating)app.stopSimulation();nav.returnToRally();if(app.watchId!==null)app.toggleLiveGps();this.exitDrive();this.$('sim-toolbar').hidden=true;this.$('customize-panel').hidden=true;};
@@ -120,15 +124,15 @@ class RallyCockpit {
     app.followVehicle=Boolean(p.follow);app.cockpit3D=Boolean(p.tilt);app.map.easeTo({pitch:p.tilt?50:0,duration:300});
     this.applyTrackStyle();
   }
-  applyTrackStyle(){const p=this.preferences,m=this.app.map;if(!p)return;const color=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#0059d6',width=Math.max(3,Math.min(12,Number(p.width)||6));if(m.getLayer('rally-route-line')){m.setPaintProperty('rally-route-line','line-color',color);m.setPaintProperty('rally-route-line','line-width',width);}if(m.getLayer('rally-route-casing'))m.setPaintProperty('rally-route-casing','line-width',width+4);if(m.getLayer('navigation-line')){m.setPaintProperty('navigation-line','line-color',color);m.setPaintProperty('navigation-line','line-width',width);}if(m.getLayer('navigation-casing'))m.setPaintProperty('navigation-casing','line-width',width+4);}
+  applyTrackStyle(){const p=this.preferences,m=this.app.map;if(!p)return;const color=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#ff6a13',width=Math.max(3,Math.min(12,Number(p.width)||6));if(m.getLayer('rally-route-line')){m.setPaintProperty('rally-route-line','line-color',color);m.setPaintProperty('rally-route-line','line-width',width);}if(m.getLayer('rally-route-casing'))m.setPaintProperty('rally-route-casing','line-width',width+4);if(m.getLayer('navigation-line')){m.setPaintProperty('navigation-line','line-color',color);m.setPaintProperty('navigation-line','line-width',width);}if(m.getLayer('navigation-casing'))m.setPaintProperty('navigation-casing','line-width',width+4);}
   prepareWikiloc(){
+    const text=this.$('wikiloc-url').value.trim(),id=TrailMath.wikilocId(text);
     this.$('wikiloc-download').hidden=true;
-    try{const url=new URL(this.$('wikiloc-url').value.trim());if(url.protocol!=='https:'||!(url.hostname==='wikiloc.com'||url.hostname.endsWith('.wikiloc.com'))||url.username||url.password)throw Error();const id=url.searchParams.get('id')||url.pathname.match(/-(\d+)\/?$/)?.[1];if(!id||!/^\d+$/.test(id))throw Error();
-      this.$('wikiloc-open').href='https://es.wikiloc.com/wikiloc/download.do?id='+id+'&event=file';
-      this.$('wikiloc-open').textContent='1. Descargar GPX en Wikiloc ↗';
-      this.$('wikiloc-download').hidden=false;
-      this.$('wikiloc-status').textContent='Ruta de Wikiloc identificada (#'+id+'). Todavía no se ha cargado en el mapa: la descarga del archivo puede requerir iniciar sesión en Wikiloc. Después carga el GPX aquí.';}
-    catch(_){this.$('wikiloc-status').textContent='Pega el enlace completo de una ruta de Wikiloc, terminado en su número de ruta.';}
+    if(!id){this.$('wikiloc-status').textContent='Pega el enlace completo de una ruta de Wikiloc.';return;}
+    if(window.AndroidRally?.openWikilocLink){this.$('wikiloc-status').textContent='Descarga el GPX con tu cuenta Premium: se cargará solo.';AndroidRally.openWikilocLink(text);return;}
+    this.$('wikiloc-open').href='https://es.wikiloc.com/wikiloc/download.do?id='+id+'&event=file';
+    this.$('wikiloc-download').hidden=false;
+    this.$('wikiloc-status').textContent='Ruta #'+id+' identificada. Falta descargar el archivo.';
   }
   goSelected(){if(!this.app.navigation.selected)return;this.app.navigation.assign('destination');this.goDestination();}
   goDestination(){
