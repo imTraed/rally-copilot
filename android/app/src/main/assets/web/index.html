@@ -2,9 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Rally Copilot - GPS Off-Road (Motor Vectorial 3D)</title>
-  <meta name="theme-color" content="#ffffff">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <title>Rally Copilot · GPS de ruta</title>
+  <meta name="theme-color" content="#0f4d38">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   
@@ -12,15 +12,15 @@
   <link rel="stylesheet" href="lib/maplibre-gl.css" />
   <script src="lib/maplibre-gl.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="theme.css?v=24">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
 
 <div id="app-container">
-<div id="map-search-bar"><div id="map-search-slot"></div><button id="open-customize" aria-label="Personalizar mapa" title="Personalizar mapa">☷</button></div>
-<div id="map-quick-actions"><button id="settings-stop" hidden>Detener</button><button id="map-import">Importar ruta</button><button id="map-center" aria-label="Centrar en mi ubicación">⌖</button></div>
-<div id="route-action" hidden><span id="route-action-name"></span><button id="route-action-start">Seguir ruta</button></div>
+<div id="map-search-bar"><div id="map-search-slot"></div><button id="open-customize" aria-label="Personalizar mapa" title="Personalizar mapa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+<div id="map-quick-actions"><button id="map-center" aria-label="Centrar en mi ubicación" title="Centrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button><button id="open-watch" aria-label="Avisos en el reloj" title="Avisos en el reloj"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="m9 6 .6-4h4.8l.6 4M9 18l.6 4h4.8l.6-4M12 9.5V12l1.5 1.5"/></svg></button><button id="map-import" aria-label="Mi ruta" title="Mi ruta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg></button></div>
 <aside id="customize-panel" class="panel" hidden aria-label="Personalizar mapa">
 <header><div><small>TU PANTALLA</small><h2>Personalizar</h2></div><button id="close-customize" aria-label="Cerrar personalización">×</button></header>
 <h3>Qué quieres ver</h3>
@@ -30,14 +30,24 @@
 <label class="setting-row">Nombre y estado de la ruta<input id="pref-route" type="checkbox"></label>
 <h3>Apariencia del mapa</h3><label for="select-layer-style">Fondo del mapa</label><div id="settings-map-slot"></div>
 <label class="setting-row">Vista inclinada · 3D<input id="pref-tilt" type="checkbox"></label>
-<label class="setting-row">Color del trazado<input id="pref-color" type="color" value="#0059d6"></label>
+<label class="setting-row">Color del trazado<input id="pref-color" type="color" value="#ff6a13"></label>
 <label for="pref-width">Grosor del trazado</label><input id="pref-width" type="range" min="3" max="12" value="6">
+<section id="watch-settings"><h3>Avisos en el reloj</h3>
+<p class="race-note">Sirve cualquier reloj o pulsera que muestre las notificaciones del teléfono, sin importar la marca.</p>
+<label for="alert-tolerance">Avisar si me alejo más de</label>
+<select id="alert-tolerance" class="form-select"><option value="25">25 m · sendero marcado</option><option value="40">40 m · recomendado</option><option value="60">60 m · bosque o cañón</option><option value="100">100 m · pista abierta</option><option value="150">150 m · solo desvíos grandes</option></select>
+<div class="native-only">
+<label for="alert-rhythm">Insistencia</label>
+<select id="alert-rhythm" class="form-select"><option value="CONSTANT">Competición · cada 6 s hasta volver</option><option value="NORMAL">Normal · 5 seguidos y luego cada 30 s</option><option value="GENTLE">Suave · uno cada 2 min</option></select>
+<label class="setting-row">Texto simple para relojes básicos<input id="alert-plain" type="checkbox"></label>
+<label class="setting-row">Que también suene el teléfono<input id="alert-sound" type="checkbox"></label>
+</div>
+<button id="watch-test" class="btn-action">Probar en mi reloj</button><p id="watch-status" class="race-note" role="status"></p>
+<details class="setup-details"><summary>¿No vibra el reloj?</summary><ol class="help-list"><li>Abre la app de tu reloj (Da Fit, FitPro, Zepp, Mi Fitness, Galaxy Wearable…) y entra en Notificaciones.</li><li>Activa <b>Rally Copilot</b>. Si no aparece en la lista, activa «Otras apps».</li><li>Desactiva la opción de no avisar con la pantalla del teléfono encendida, si existe.</li><li>Quita el modo No molestar del reloj y del teléfono.</li></ol>
+<div class="native-only"><button id="watch-permission" class="btn-secondary">Permiso de notificaciones</button><button id="watch-battery" class="btn-secondary">Quitar ahorro de batería</button><button id="watch-console" class="btn-secondary">Consola de carrera</button></div></details></section>
 <h3>Durante el recorrido</h3><label class="setting-row">Avisos por voz<input id="pref-voice" type="checkbox" checked></label>
 <label class="setting-row">Seguir mi posición<input id="pref-follow" type="checkbox" checked></label>
-<button id="settings-sound" class="btn-secondary">Sonido activado</button>
-
-
-
+<button id="settings-sound" class="btn-secondary">Silenciar sonido</button>
 <p class="race-note">Tus cambios se guardan automáticamente. Los avisos de desvío siguen visibles.</p>
 </aside>
 <div id="drive-status" role="status" hidden></div>
@@ -134,51 +144,43 @@
       <button class="btn-float" id="btn-test-watch" title="Probar reloj inteligente (Infinix / HK10)">◷</button>
     </div>
 
-    <!-- BOTTOM COCKPIT HUD -->
-    <div id="bottom-hud">
-      <div class="progress-info">
-        <div class="progress-labels">
-          <span>RECORRIDO DE ETAPA</span>
-          <span id="progress-pct">0%</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill" id="progress-bar"></div>
-        </div>
-        <div class="progress-labels" style="margin-top: 4px;">
-          <span id="progress-km">0.0 / 0.0 km</span><span id="remaining-km">Sin ruta</span>
-        </div>
+    <!-- Tarjeta única del recorrido -->
+    <section id="trip-card" aria-label="Recorrido">
+      <div id="route-action" hidden><span id="route-action-name"></span><button id="route-action-start">Seguir ruta</button></div>
+      <div id="bottom-hud">
+        <div class="trip-line"><strong id="remaining-km">Sin ruta</strong><span id="climb"></span></div>
+        <svg id="elevation" viewBox="0 0 300 48" preserveAspectRatio="none" role="img" aria-label="Perfil de altitud" hidden>
+          <defs><clipPath id="elevation-cut"><rect id="elevation-clip" x="0" y="0" width="0" height="48"/></clipPath></defs>
+          <path id="elevation-all"/><path id="elevation-done" clip-path="url(#elevation-cut)"/>
+        </svg>
+        <div class="bar-track"><div class="bar-fill" id="progress-bar"></div></div>
+        <div class="progress-labels"><span id="progress-km">0.0 / 0.0 km</span><span id="progress-pct">0%</span></div>
       </div>
-    </div>
+      <div class="trip-foot"><span id="guard-chip" hidden>Vigilando también en segundo plano</span><button id="settings-stop" hidden>Detener</button></div>
+    </section>
   </main>
 
   <!-- MODAL: CARGAR RUTA Y TIEMPOS -->
   <div class="modal-overlay" id="modal-load">
     <div class="modal-box" role="dialog" aria-modal="true" aria-label="Rutas y tiempos">
-      <div class="modal-header">
-        <h3>Importar ruta</h3>
-        <button class="btn-close" id="btn-close-modal">&times;</button>
+      <div class="modal-header route-dialog-header"><div><button id="route-dialog-back" hidden>← Mi ruta</button><p class="eyebrow">RALLY COPILOT</p><h3 id="route-dialog-title">Mi ruta</h3></div><button class="btn-close" id="btn-close-modal" aria-label="Cerrar">×</button></div>
+      <div id="route-main-view">
+      <section class="setup-launch route-summary-card"><button id="share-route" aria-label="Compartir ruta" title="Compartir ruta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1m-7.6 6.5 7.6 4.1"/></svg></button><p class="eyebrow">RUTA SELECCIONADA</p><strong id="setup-route-name">Elige tu recorrido</strong><p id="setup-route-detail">Carga un archivo GPX para comenzar.</p>
+      <details id="route-picker" class="route-picker"><summary id="route-picker-label">Cambiar ruta</summary><div class="route-picker-content">
+        <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="Elegir archivo GPX"><p><b>Elegir archivo GPX</b><br><span>Desde tu dispositivo</span></p><input type="file" id="file-gpx-input" accept=".gpx" style="display:none"></div>
+        <details class="setup-details"><summary>Mis rutas guardadas</summary><select class="form-select" id="select-server-routes" aria-label="Ruta guardada"><option value="">Cargando rutas...</option></select></details>
+      <details id="wikiloc-import" class="setup-details"><summary>Traer de Wikiloc Premium</summary>
+        <p class="race-note">Descargar un GPX requiere Wikiloc Premium. Si otra persona lo tiene, pídele que te comparta la ruta: solo necesitas abrir su archivo.</p>
+        <button id="wikiloc-browse" type="button" class="btn-secondary">Buscar en Wikiloc</button>
+        <p class="race-note native-only">En la app de Wikiloc abre una ruta, toca Compartir y elige «Seguir con Rally Copilot».</p>
+        <form id="wikiloc-form"><label for="wikiloc-url">O pega el enlace de la ruta</label><input id="wikiloc-url" class="form-input" type="url" placeholder="https://es.wikiloc.com/…" required><button class="btn-secondary" type="submit">Continuar</button></form>
+        <p id="wikiloc-status" class="race-note" role="status"></p>
+        <div id="wikiloc-download" hidden><a id="wikiloc-open" target="_blank" rel="noopener noreferrer">1. Descargar GPX en Wikiloc ↗</a><button id="wikiloc-file" class="btn-action">2. Cargar GPX descargado</button></div></details>
+</div></details>
+      <label class="setup-voice"><input type="checkbox" id="setup-voice" checked> Escuchar avisos de ruta</label><button id="setup-start" class="btn-action">Seguir esta ruta</button><p id="setup-start-status" role="status"></p></section>
+      <div class="route-secondary-actions"><button id="settings-sim"><span>Probar recorrido</span><small>Simulador</small></button><button id="settings-race"><span>Mi carrera</span><small>Piloto y objetivo</small></button></div>
       </div>
-
-      <div class="modal-section">
-        <label>Elige una ruta guardada</label>
-        <select class="form-select" id="select-server-routes">
-          <option value="">Cargando rutas...</option>
-        </select>
-      </div>
-
-      <div class="modal-section">
-        <label>O carga el GPX de tu salida</label>
-        <div class="drop-zone" id="drop-zone">
-          <p><b>Toca para elegir tu archivo GPX</b><br>También puedes arrastrarlo aquí</p>
-          <input type="file" id="file-gpx-input" accept=".gpx" style="display: none;">
-        </div>
-      </div>
-
-      <details id="wikiloc-import" class="setup-details"><summary>Desde un enlace de Wikiloc</summary><form id="wikiloc-form"><label for="wikiloc-url">Enlace de la ruta</label><input id="wikiloc-url" class="form-input" type="url" placeholder="https://es.wikiloc.com/…" required><button class="btn-secondary" type="submit">Buscar descarga GPX</button></form><p id="wikiloc-status" class="race-note" role="status"></p><div id="wikiloc-download" hidden><a id="wikiloc-open" target="_blank" rel="noopener noreferrer">Abrir ruta en Wikiloc ↗</a><p class="race-note">Se abrirá la descarga oficial. Inicia sesión si Wikiloc lo pide y elige GPX con el track original. Luego vuelve aquí y carga el archivo descargado. El enlace por sí solo no importa la ruta.</p><button id="wikiloc-file" class="btn-action">2. Cargar GPX descargado</button></div></details>
-<section class="setup-launch"><p class="eyebrow">TU RECORRIDO</p><strong id="setup-route-name">Todavía no has cargado una ruta</strong><p id="setup-route-detail">Elige un GPX para empezar.</p><label class="setup-voice"><input type="checkbox" id="setup-voice" checked> Avisos por voz</label><button id="setup-start" class="btn-action">Comenzar salida</button><p id="setup-start-status" role="status">El seguimiento y las alertas se activan automáticamente.</p></section>
-      <button id="settings-sim" class="btn-secondary">Simulador</button>
-<button id="settings-race" class="btn-secondary">Configurar tiempos de carrera</button>
-<details id="race-options" class="setup-details"><summary>Competir con tiempos <span>Opcional</span></summary><section class="modal-section race-settings">
+<details id="race-options" class="setup-details" hidden><summary>Competir con tiempos <span>Opcional</span></summary><section class="modal-section race-settings">
         <h3>Carrera · objetivos por posición</h3>
         <label for="race-url">Enlace de resultados del organizador</label>
         <input class="form-input" id="race-url" type="url" value="https://cronometrajeinstantaneo.com/resultados/baja-tungurahua-3era-edicion-pillaro">
@@ -189,9 +191,11 @@
 <label for="race-rider-search">Buscar mi nombre o dorsal</label><input id="race-rider-search" type="search" class="form-input" placeholder="Ej. Joshua, Jácome o 56">
 <p id="race-table-status" class="race-note" role="status"></p><div id="race-entry-table" class="race-entry-table"></div>
 <label for="race-self">Piloto seleccionado</label><select id="race-self" class="form-select"></select>
-        <div class="race-grid"><div><label for="race-scope">Clasificación</label><select id="race-scope" class="form-select"><option value="category">Mi categoría</option><option value="general">General</option></select></div><div><label for="race-stage">Último prime terminado</label><select id="race-stage" class="form-select"></select></div></div>
-        <label for="race-target">Objetivo</label><select id="race-target" class="form-select"><option value="next">Subir puestos automáticamente</option><option value="leader">Llegar a P1</option><option value="podium">Llegar al podio</option></select>
+        <label for="race-target">¿A quién quieres alcanzar?</label><select id="race-target" class="form-select"><option value="next">Al competidor de delante · automático</option></select>
         <div id="race-ladder" class="race-ladder"></div>
+        <button id="race-use-goal" class="btn-action">Usar este objetivo</button>
+        <details class="setup-details" id="race-advanced"><summary>Ajustes avanzados de estimación</summary>
+        <div class="race-grid"><div><label for="race-scope">Clasificación</label><select id="race-scope" class="form-select"><option value="category">Mi categoría</option><option value="general">General</option></select></div><div><label for="race-stage">Último prime terminado</label><select id="race-stage" class="form-select"></select></div></div>
         <label for="race-reference">Referencia para el próximo prime</label><select id="race-reference" class="form-select"><option value="track">Automático · ritmo de primes anteriores y geometría del GPX</option><option value="forecast">Proyección manual</option><option value="official">Tiempo publicado del próximo prime (análisis retrospectivo)</option></select>
         <label for="race-forecast">Tiempo estimado de la posición objetivo · mm:ss</label><input id="race-forecast" class="form-input" placeholder="Ej. 25:00" inputmode="decimal">
         <p class="race-note">La brecha oficial es exacta a la actualización publicada. El ritmo futuro es una estimación. No se deduce la velocidad de otro prime de distinta dificultad.</p>
@@ -204,7 +208,9 @@
         <button class="btn-action" id="race-start-clock">Iniciar próximo prime</button><button class="btn-secondary" id="race-stop-clock">Detener cronómetro</button>
         <p id="race-session" class="race-note" role="status">Cronómetro detenido.</p>
         <label><input id="race-enabled" type="checkbox" checked> Mostrar objetivos por posición</label>
+        </details>
       </section></details>
+      <details id="route-tools" class="setup-details"><summary>Más herramientas</summary>
       <details class="modal-section setup-details"><summary>Importar tiempos CSV</summary>
         <label>Rival del CSV</label><select class="form-select" id="select-rival"><option value="">Selecciona dorsal...</option></select>
         <input type="file" id="file-csv-input" accept=".csv" class="form-input">
@@ -220,7 +226,8 @@
         </p>
       </details>
 
-      <div class="modal-section" style="margin-bottom: 0;">
+      </details>
+      <div class="modal-section" style="margin-bottom: 0;" hidden>
         <button class="btn-secondary" id="setup-close">
           Volver al mapa
         </button>
@@ -238,10 +245,11 @@
     });
   }
 </script>
-<script src="android.js?v=20"></script>
-<script src="navigation.js?v=20"></script>
-<script src="race.js?v=20"></script>
-<script src="cockpit.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="android.js?v=24"></script>
+<script src="navigation.js?v=24"></script>
+<script src="race.js?v=24"></script>
+<script src="trail.js?v=24"></script>
+<script src="cockpit.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

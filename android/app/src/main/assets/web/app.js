@@ -25,7 +25,7 @@ function calcBearing(lat1, lon1, lat2, lon2) {
 }
 
 function bearingToCardinal(deg) {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const idx = Math.round(deg / 45) % 8;
   return dirs[idx];
 }
@@ -573,6 +573,7 @@ class RallyApp {
     this.race = new RallyRacePanel(this);
     this.navigation = new RallyNavigation(this);
     this.cockpit = new RallyCockpit(this);
+    this.trail = new RallyTrail(this);
     this.loadSampleOrServer();
   }
 
@@ -892,6 +893,11 @@ class RallyApp {
     document.getElementById('route-name').textContent = this.route.name;
     document.getElementById('route-total').textContent = (this.route.totalM / 1000).toFixed(1) + ' km';
     document.getElementById('remaining-km').textContent = (this.route.totalM / 1000).toFixed(1) + ' km restantes';
+    this.dom.progressBar.style.width = '0%';
+    this.dom.progressPct.innerText = '0%';
+    this.dom.progressKm.innerText = `0.0 / ${(this.route.totalM / 1000).toFixed(1)} km`;
+    this.routeXml = xmlText;
+    this.trail?.routeChanged();
     this.renderRouteOnMap();
     if(window.AndroidRally?.saveRoute)AndroidRally.saveRoute(xmlText);
     this.ghost.setData(this.route, this.ghost.times);
@@ -915,7 +921,8 @@ class RallyApp {
     const bounds = coords.reduce((b, coord) => b.extend(coord), new maplibregl.LngLatBounds(coords[0], coords[0]));
     
     this.map.fitBounds(bounds, {
-      padding: 60,
+      // Dejar libre lo que tapan la barra de búsqueda, los botones y la tarjeta del recorrido.
+      padding: this.map.getContainer().clientHeight > 600 ? { top: 100, right: 90, bottom: 250, left: 60 } : 60,
       pitch: this.cockpit3D ? 50 : 0,
       duration: 1000
     });
@@ -967,7 +974,7 @@ class RallyApp {
       source: 'rally-route-src',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        'line-color': '#0059d6',
+        'line-color': '#ff6a13',
         'line-width': 6,
         'line-opacity': 1.0
       }
@@ -984,11 +991,21 @@ class RallyApp {
 
       const el = document.createElement('div');
       el.className = pinClass;
-      el.innerHTML = `${wp.name} · ${(wp.alongM / 1000).toFixed(1)}k`;
+      // El GPX puede venir de otra persona: sus textos nunca se interpretan como HTML.
+      el.textContent = `${wp.name} · ${(wp.alongM / 1000).toFixed(1)}k`;
+      const info = document.createElement('div'), infoName = document.createElement('b');
+      infoName.textContent = wp.name;
+      info.append(infoName);
+      for (const text of [wp.desc, `Km ${(wp.alongM / 1000).toFixed(2)}`]) {
+        if (!text) continue;
+        const row = document.createElement('div');
+        row.textContent = text;
+        info.append(row);
+      }
 
       const m = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat([wp.lon, wp.lat])
-        .setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(`<b>${wp.name}</b><br>${wp.desc}<br>Km ${(wp.alongM / 1000).toFixed(2)}`))
+        .setPopup(new maplibregl.Popup({ offset: 25 }).setDOMContent(info))
         .addTo(this.map);
 
       this.wpMarkers.push(m);
@@ -1011,7 +1028,7 @@ class RallyApp {
   // ------------------------------------------------------------------
   onPositionUpdate(lat, lon, speedKmh, headingDeg, accuracyM = null) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
-    if (!this.simulating && Number.isFinite(accuracyM) && accuracyM > this.thresholdM) {
+    if (!this.simulating && Number.isFinite(accuracyM) && accuracyM > Math.max(40, this.thresholdM)) {
       this.offRouteConsecutive = 0;
       this.onRouteConsecutive = 0;
       this.navigation?.markUncertain();
@@ -1057,7 +1074,7 @@ class RallyApp {
     if (this.navigation) this.navigation.updatePosition(lat, lon, this.currentSpeed, this.simulating);
     this.cockpit?.position();
     if (this.navigation?.active) {
-      document.getElementById('mode-indicator').textContent = 'GPS · NAVIGATION';
+      document.getElementById('mode-indicator').textContent = 'GPS · NAVEGACIÓN';
       return;
     }
     if (!this.route) return;
@@ -1070,6 +1087,7 @@ class RallyApp {
     const pct = Math.min(100, Math.round((proj.alongM / this.route.totalM) * 100));
     this.dom.progressBar.style.width = `${pct}%`;
     this.dom.progressPct.innerText = `${pct}%`;
+    this.trail?.progress(proj.alongM / this.route.totalM);
     this.dom.progressKm.innerText = `${(proj.alongM / 1000).toFixed(1)} / ${(this.route.totalM / 1000).toFixed(1)} km`;
 
     document.getElementById('remaining-km').textContent = (Math.max(0, this.route.totalM - proj.alongM) / 1000).toFixed(1) + ' km restantes';
@@ -1373,7 +1391,7 @@ class RallyApp {
       const res = await fetch('/api/routes');
       if (res.ok) {
         const data = await res.json();
-        this.dom.selectRoutes.innerHTML = '<option value="">-- Seleccionar ruta del servidor --</option>';
+        this.dom.selectRoutes.innerHTML = '<option value="">Elegir una ruta guardada</option>';
         data.routes.forEach(r => {
           const opt = document.createElement('option');
           opt.value = r;
@@ -1404,6 +1422,7 @@ class RallyApp {
       if (res.ok) {
         const text = await res.text();
         this.loadGpxXml(text, filename);
+        this.trail?.routeReady();
       }
     } catch (e) {
       console.error(e);

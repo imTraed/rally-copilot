@@ -8,46 +8,41 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 import app.rally.core.Route;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import app.rally.core.WikilocLink;
 
 /**
  * Puerta de entrada de rutas. Sin pantalla propia: procesa y se cierra.
- *  1) Compartir un enlace de Wikiloc a la app  -> abre WikilocActivity con ese sendero.
- *  2) Compartir o "Abrir con" un archivo .gpx  -> lo importa directo.
+ *  1) Compartir una ruta desde Wikiloc  -> abre WikilocActivity con esa ruta.
+ *  2) Compartir o "Abrir con" un .gpx (también el que te envía otra persona) -> lo importa directo.
  */
 public class ImportActivity extends Activity {
-    private static final Pattern WIKILOC = Pattern.compile("https?://[^\\s/]*wikiloc[^\\s/]*/[^\\s]*", Pattern.CASE_INSENSITIVE);
-
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         final Intent in = getIntent();
-        String action = in.getAction();
 
-        // Caso 1: texto compartido con un enlace (WhatsApp, navegador, app de Wikiloc)
-        if (Intent.ACTION_SEND.equals(action) && in.getStringExtra(Intent.EXTRA_TEXT) != null) {
-            Matcher m = WIKILOC.matcher(in.getStringExtra(Intent.EXTRA_TEXT));
-            if (m.find()) {
-                startActivity(new Intent(this, WikilocActivity.class).putExtra(WikilocActivity.EXTRA_URL, m.group()));
+        // El archivo manda: WhatsApp y otras apps adjuntan el GPX junto con un texto.
+        final Uri uri = fileUri(in);
+        if (uri == null) {
+            WikilocLink link = WikilocLink.find(in.getStringExtra(Intent.EXTRA_TEXT));
+            if (link != null) {
+                // NEW_TASK: seguir en la tarea de esta app y no dentro de la de Wikiloc
+                startActivity(new Intent(this, WikilocActivity.class)
+                        .putExtra(WikilocActivity.EXTRA_URL, link.url)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } else {
-                Toast.makeText(this, "No encontré un enlace de Wikiloc en el texto", Toast.LENGTH_LONG).show();
+                toast("No encontré una ruta de Wikiloc ni un archivo GPX");
             }
             finish();
             return;
         }
 
-        // Caso 2: archivo GPX (VIEW o SEND con stream)
-        final Uri uri = fileUri(in);
-        if (uri == null) { finish(); return; }
         new Thread(new Runnable() {
             @Override public void run() {
                 String msg;
                 boolean ok = false;
                 try {
                     Route r = RallyStore.importGpx(ImportActivity.this, uri);
-                    msg = "Ruta cargada: " + r.name + " (" + Math.round(r.totalM / 100.0) / 10.0 + " km, "
-                            + r.waypoints.size() + " checkpoints)";
+                    msg = "Ruta cargada: " + r.name;
                     ok = true;
                 } catch (Exception e) {
                     msg = "No se pudo importar: " + e.getMessage();
@@ -56,14 +51,16 @@ public class ImportActivity extends Activity {
                 final boolean success = ok;
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        Toast.makeText(ImportActivity.this, text, Toast.LENGTH_LONG).show();
-                        if (success) startActivity(new Intent(ImportActivity.this, RallyMapActivity.class));
+                        toast(text);
+                        if (success) startActivity(RallyMapActivity.openImported(ImportActivity.this));
                         finish();
                     }
                 });
             }
         }).start();
     }
+
+    private void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
 
     @SuppressWarnings("deprecation")
     private static Uri fileUri(Intent in) {

@@ -10,12 +10,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Para poder abrir la app de Wikiloc si está instalada -->
+    <queries>
+        <package android:name="com.wikiloc.wikilocandroid" />
+    </queries>
 
     <application
         android:allowBackup="false" android:hardwareAccelerated="true"
-        android:icon="@android:drawable/ic_dialog_map"
+        android:icon="@drawable/ic_launcher"
         android:label="Rally Copilot"
-        android:roundIcon="@android:drawable/ic_dialog_map"
+        android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
@@ -44,7 +50,7 @@
             android:name=".ImportActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Importar Ruta"
+            android:label="Seguir con Rally Copilot"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -55,7 +61,11 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/gpx+xml" />
+                <data android:mimeType="application/gpx" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/zip" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -66,6 +76,7 @@
                 <data android:mimeType="application/gpx+xml" />
                 <data android:mimeType="application/gpx" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/xml" />
                 <data android:mimeType="text/xml" />
             </intent-filter>
         </activity>
@@ -74,7 +85,17 @@
         <activity
             android:name=".WikilocActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="Wikiloc" />
+
+        <!-- Entrega la ruta a la app elegida al compartir, sin exponer otros archivos -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.compartir"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
 
         <!-- Servicio en Primer Plano para Mantener GPS y Notificaciones Activas -->
         <service

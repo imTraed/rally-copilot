@@ -61,12 +61,14 @@ public final class RallyEngine {
     private List<TimeEntry> times = new ArrayList<>();
     private String bib = "";
     private Snapshot last = new Snapshot();
+    private double toleranceM = 40;
 
     private RallyEngine() {}
 
     public synchronized void setRoute(Route r) {
         route = r;
         detector = new OffRouteDetector(r);
+        detector.setTolerance(toleranceM);
         ghost.setData(r, times);
         if (!bib.isEmpty()) ghost.select(bib);
         last = new Snapshot();
@@ -76,6 +78,14 @@ public final class RallyEngine {
     }
 
     public synchronized Route route() { return route; }
+
+    /** Metros que puedes apartarte de la traza antes de que se considere un desvío. */
+    public synchronized void setTolerance(double meters) {
+        toleranceM = meters;
+        if (detector != null) detector.setTolerance(meters);
+    }
+
+    public synchronized double tolerance() { return toleranceM; }
 
     public synchronized void setTimes(List<TimeEntry> t) {
         times = t == null ? new ArrayList<TimeEntry>() : t;

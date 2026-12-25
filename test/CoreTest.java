@@ -86,6 +86,48 @@ public class CoreTest {
         check("Motor: snapshot con ruta+fantasma", sn.hasFix && sn.ghost.active, "");
         System.out.println("---- pantalla ----\n" + sn.text() + "\n---- notificación fija ----\n" + sn.shortText());
 
+        // ---- Enlaces de Wikiloc ----
+        WikilocLink w = WikilocLink.find("Mira esta ruta: https://loc.wiki/t/123456789?wa=sc.");
+        check("Wikiloc: enlace corto dentro de un texto", w != null && "123456789".equals(w.trailId), w == null ? "null" : w.url);
+        w = WikilocLink.find("http://es.wikiloc.com/rutas-senderismo/laguna-quilotoa-9876543");
+        check("Wikiloc: enlace largo, pasa a https", w != null && "9876543".equals(w.trailId) && w.url.startsWith("https://"), "");
+        check("Wikiloc: rechaza dominios parecidos", WikilocLink.find("https://wikiloc.com.malo.com/ruta-1") == null
+                && WikilocLink.find("https://evilwikiloc.com/ruta-1") == null && WikilocLink.find("https://wikiloc.com@malo.com/x-1") == null, "");
+        check("Wikiloc: página sin ruta no ofrece descarga", WikilocLink.find("https://es.wikiloc.com/").downloadPage() == null, "");
+        check("Wikiloc: texto nulo o sin enlace", WikilocLink.find(null) == null && WikilocLink.find("hola") == null, "");
+
+        // ---- Texto para relojes ----
+        String wt = WatchText.plain(WatchText.title(85));
+        check("Reloj: título simple", wt.equals("FUERA DE RUTA 85 m"), wt);
+        String wb = WatchText.plain(WatchText.body(WatchText.side(0, 180), "N", 65, "10:00:00"));
+        check("Reloj: cuerpo sin tildes ni símbolos", wb.equals("Ruta detras (N) - fuera 1:05 - 10:00:00"), wb);
+        check("Reloj: derecha/izquierda cruzando el norte", WatchText.side(80, 350).equals("a tu derecha") && WatchText.side(260, 10).equals("a tu izquierda")
+                && WatchText.side(10, 350).equals("de frente") && WatchText.side(10, Double.NaN).isEmpty(), "");
+
+        // ---- Ritmo de avisos ----
+        AlertPolicy ap = new AlertPolicy();
+        ap.onFix(false, 5, 40, 0);
+        check("Avisos: en ruta no avisa", !ap.due(0), "");
+        ap.onFix(true, 90, 40, 1000);
+        int count = 0;
+        for (long t = 1000; t < 121_000; t += 1000) if (ap.due(t)) count++;
+        check("Avisos: ritmo normal en 2 min = 8", count == 8, "n=" + count);
+        ap.snooze(121_000, 600_000);
+        check("Avisos: silenciado", !ap.due(400_000) && ap.alerting(), "");
+        check("Avisos: vuelve a avisar al acabar el silencio", ap.due(721_000), "");
+        check("Avisos: ruta recuperada una sola vez", ap.onFix(false, 5, 40, 722_000) == AlertPolicy.Event.BACK
+                && ap.onFix(false, 5, 40, 723_000) == AlertPolicy.Event.NONE && !ap.due(800_000), "");
+        AlertPolicy far = new AlertPolicy();
+        check("Avisos: lejos del inicio avisa una vez", far.onFix(false, 3000, 40, 0) == AlertPolicy.Event.FAR_FROM_START
+                && far.onFix(true, 2900, 40, 3000) == AlertPolicy.Event.NONE && !far.due(3000), "");
+        far.onFix(true, 20, 40, 6000); far.onFix(false, 10, 40, 9000); far.onFix(true, 90, 40, 12000);
+        check("Avisos: al llegar a la ruta empieza a vigilar", far.due(12000), "");
+        OffRouteDetector wide = new OffRouteDetector(r);
+        wide.setTolerance(150);
+        boolean wideOff = false;
+        for (int i = 0; i < 5; i++) wideOff |= wide.update(latOff, lonAt3km, 5).offRoute;
+        check("Detector: tolerancia 150 m admite 100 m", !wideOff, "");
+
         System.out.println(fails == 0 ? "\nTODO OK" : "\nFALLAS: " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

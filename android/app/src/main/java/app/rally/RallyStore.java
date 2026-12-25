@@ -20,6 +20,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Guarda en el almacenamiento interno del teléfono el GPX activo y el CSV de tiempos,
@@ -48,10 +52,43 @@ public final class RallyStore {
 
     /** Importa un GPX en bytes (por ejemplo, el que descarga el WebView de Wikiloc). */
     public static Route importGpx(Context c, byte[] data, String fallbackName) throws IOException {
+        if (data.length > 4 && data[0] == 'P' && data[1] == 'K') data = firstGpxInZip(data);
+        File saved = routeFile(c);
+        Route current = RallyEngine.get().route();
+        // El mapa vuelve a guardar la ruta al abrirse: si es la misma, no reiniciar la vigilancia.
+        if (current != null && saved.exists() && Arrays.equals(data, readAll(new FileInputStream(saved)))) return current;
         Route r = GpxParser.parse(new ByteArrayInputStream(data), fallbackName);   // valida antes de guardar
-        write(new File(dir(c), "route.gpx"), data);
+        write(saved, data);
         RallyEngine.get().setRoute(r);
         return r;
+    }
+
+    public static File routeFile(Context c) { return new File(dir(c), "route.gpx"); }
+
+    private static byte[] firstGpxInZip(byte[] zip) throws IOException {
+        ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(zip));
+        ZipEntry e;
+        while ((e = z.getNextEntry()) != null) {
+            if (e.getName().toLowerCase(Locale.ROOT).endsWith(".gpx")) return readAll(z);
+        }
+        throw new IOException("El archivo comprimido no trae un .gpx");
+    }
+
+    /** Copia la ruta activa a una carpeta temporal, con un nombre legible, para poder enviarla. */
+    public static File copyForSharing(Context c) throws IOException {
+        Route r = RallyEngine.get().route();
+        if (r == null) throw new IOException("Carga primero una ruta");
+        File d = new File(c.getCacheDir(), "compartir");
+        //noinspection ResultOfMethodCallIgnored
+        d.mkdirs();
+        File[] old = d.listFiles();
+        //noinspection ResultOfMethodCallIgnored
+        if (old != null) for (File f : old) f.delete();
+        String name = r.name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+        if (name.length() > 60) name = name.substring(0, 60).trim();
+        File out = new File(d, (name.isEmpty() ? "ruta" : name) + ".gpx");
+        write(out, readAll(new FileInputStream(routeFile(c))));
+        return out;
     }
 
     // ---------------------------------------------------------------- CSV de tiempos
