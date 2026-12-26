@@ -9,6 +9,13 @@ Open-source off-road GPS copilot for rally raid: off-route detection, ghost mode
   <img src="screenshots/mobile.png" alt="Rally Copilot on mobile" width="24%">
 </p>
 
+<p align="center">
+  <img src="screenshots/carrera-dia.png" alt="Race screen, black for daylight / Pantalla de carrera, negra de día" width="24%">
+  <img src="screenshots/fuera-de-ruta.png" alt="Off-route alert on the white night screen / Aviso de desvío en la pantalla blanca de noche" width="24%">
+  <img src="screenshots/grabar.png" alt="Record or just follow / Grabar o solo seguir" width="24%">
+  <img src="screenshots/reloj.png" alt="Watch alert settings / Ajustes de avisos en el reloj" width="24%">
+</p>
+
 ---
 
 ## English
@@ -19,12 +26,18 @@ It runs as a web app / PWA served by a small Python backend, and there is also a
 
 ### Features
 
-- **Off-road maps**: satellite, topographic (contour lines), trails and tracks (CyclOSM) and street layers. Tiles you view are cached so the map keeps working without signal.
-- **"That's not the route!" detection**: 40 m tolerance from the official track and 3 consecutive readings needed before the alarm fires, so GPS bounces in canyons don't cause false alarms. A compass needle points back to the closest point of the route ("Go back 85 m south"), and a siren is synthesized with the Web Audio API.
-- **Smartwatch alerts**: notifications every 6 seconds with unique IDs, so Android doesn't group them and the watch (Infinix Watch 1, HK10 Pro Max) keeps vibrating until you are back on track.
+- **Maps**: Light (own style on OpenFreeMap data, can be saved along your route for offline use), Technical (OpenTopoMap: contour lines and trails), satellite, or just your route. Light and dark mode follow the phone or can be fixed in Settings.
+- **"That's not the route!" detection**: 20 m tolerance by default (10 to 150 m), confirmed over a few readings (one if you keep moving away with good GPS), so weaving across a 10 m wide track or GPS bounces don't set it off. A compass needle points back to the closest point of the route ("Go back 85 m south"), and a siren is synthesized with the Web Audio API.
+- **Alerts on cheap smartwatches, without the watch app**: pair the watch over Bluetooth and it rings like an incoming call, with a siren, until you are back on the route. No number is dialled. It needs a watch that takes Bluetooth calls and Android 8+ (tested on an Infinix Watch 1). Watches whose app mirrors phone notifications also get the text. The Android app keeps watching the route with the screen off or while you use another app. You choose the tolerance (10–150 m), how insistent it is, and a plain-text mode for basic watches. It also warns you if GPS is lost. A built-in drill leaves your route and comes back, to check phone and watch.
+- **Race screen**: only the route, the next turn and three figures. Black in daylight, white at night, always on.
+- **Backup recording**: asks whether to record or just follow. The track is saved as GPX, survives the app being closed, and tells you how much of the route you covered. It can run alongside a Wikiloc recording.
+- **Wikiloc Premium companion**: share a trail as a file from the Wikiloc app and Rally Copilot starts the off-route alerts without leaving Wikiloc. It uses the account already open there: no login inside Rally Copilot. Not affiliated with Wikiloc; it does not bypass the subscription.
+- **Share a route**: send the loaded GPX to someone else; they open it in Rally Copilot and get the same alerts on their watch.
+- **Elevation profile**: climb, descent and progress along the route.
 - **Ghost mode**: compares your position and time against official checkpoint times (CSV) and shows the live gap (`+02:15`) and the average speed you need to catch the next rival.
 - **Automatic race targets**: imports published race results, projects your position at the end of the next stage and sets the next place up as your target.
-- **Normal navigation**: search places, mark points, up to six stops, favorites, GPX import/export and track recording.
+- **Routes to any point**: road, then mountain trail and, where nothing is mapped, a separate dotted stretch with bearing guidance.
+- **Normal navigation**: tap the map to drop a pin, name it, save it or go to it; search places, up to six stops, GPX import/export and track recording.
 - **Built-in simulator**: drive the route virtually, force an 85 m detour and watch the full alarm flow from your desk.
 - **Native Android project**: map in a hardware-accelerated WebView, foreground GPS service with WakeLock, high-priority notification channel and Wikiloc route import.
 
@@ -84,12 +97,18 @@ Funciona como app web / PWA servida por un pequeño backend en Python, y además
 
 ### Funciones
 
-- **Mapas off-road**: capas satelital, topográfica (curvas de nivel), trochas y senderos (CyclOSM) y callejero. Las teselas que ves se guardan en caché para que el mapa funcione sin señal.
-- **Detección "¡Esa no es la ruta!"**: tolerancia de 40 m respecto a la traza oficial y 3 lecturas seguidas antes de activar la alarma, para que los rebotes del GPS en cañones no den falsas alarmas. Una aguja de brújula apunta al punto más cercano de la ruta ("Vuelve 85 m hacia el Sur") y una sirena se genera con la Web Audio API.
-- **Alertas al reloj**: notificaciones cada 6 segundos con ID único, para que Android no las agrupe y el reloj (Infinix Watch 1, HK10 Pro Max) siga vibrando hasta que vuelvas a la ruta.
+- **Mapas**: Ligero (diseño propio sobre datos de OpenFreeMap; se puede guardar a lo largo de tu ruta para usarlo sin internet), Técnico (OpenTopoMap: curvas de nivel y senderos), satélite o solo tu ruta. El modo claro u oscuro sigue al teléfono o se fija en Ajustes.
+- **Detección "¡Esa no es la ruta!"**: tolerancia de 20 m por defecto (de 10 a 150 m), confirmada con varias lecturas (una si te alejas cada vez más con buen GPS), para que no suene al moverte en una pista de 10 m de ancho ni con los rebotes del GPS. Una aguja de brújula apunta al punto más cercano de la ruta ("Vuelve 85 m hacia el Sur") y una sirena se genera con la Web Audio API.
+- **Avisos en relojes económicos, sin instalar su app**: vincula el reloj por Bluetooth y suena como una llamada, con sirena, hasta que vuelves a la ruta. No llama a nadie. Requiere un reloj que reciba llamadas por Bluetooth y Android 8 o superior (probado en un Infinix Watch 1). Si la app del reloj muestra las notificaciones del teléfono, también llega el texto. La app de Android sigue vigilando con la pantalla apagada o mientras usas otra app. Eliges la tolerancia (10–150 m), la insistencia y un modo de texto simple para relojes básicos. También avisa si se pierde el GPS. Un simulacro se sale de tu ruta y vuelve, para comprobar teléfono y reloj.
+- **Pantalla de carrera**: solo la ruta, la próxima curva y tres datos. Negra de día, blanca de noche y siempre encendida.
+- **Grabación de respaldo**: pregunta si quieres grabar o solo seguir. El recorrido se guarda en GPX, resiste que se cierre la app y dice qué parte de la ruta hiciste. Puede funcionar a la vez que la grabación de Wikiloc.
+- **Complemento de Wikiloc Premium**: comparte una ruta como archivo desde la app de Wikiloc y Rally Copilot activa los avisos sin salir de Wikiloc. Usa la cuenta que ya tienes abierta allí: no se inicia sesión en Rally Copilot. No está afiliado a Wikiloc ni salta la suscripción.
+- **Compartir ruta**: envía el GPX cargado a otra persona; lo abre en Rally Copilot y recibe los mismos avisos en su reloj.
+- **Perfil de altitud**: subida, bajada y avance sobre la ruta.
 - **Modo fantasma**: compara tu posición y hora con los tiempos oficiales por checkpoint (CSV) y muestra la brecha en vivo (`+02:15`) y la velocidad promedio que necesitas para alcanzar al siguiente rival.
 - **Objetivos automáticos de carrera**: importa los resultados publicados, proyecta tu puesto al final del siguiente prime y te pone como objetivo subir un puesto.
-- **Navegación normal**: búsqueda de lugares, marcar puntos, hasta seis paradas, favoritos, importar/exportar GPX y grabar tu recorrido.
+- **Rutas a cualquier punto**: carretera, después sendero de montaña y, si no hay camino hasta el pin, un tramo punteado aparte con guía por rumbo.
+- **Navegación normal**: toca el mapa para poner un pin, ponle nombre, guárdalo o ve hacia él; búsqueda de lugares, hasta seis paradas, importar/exportar GPX y grabar tu recorrido.
 - **Simulador incorporado**: recorre la ruta de forma virtual, fuerza un desvío de 85 m y mira todo el flujo de la alarma desde tu escritorio.
 - **Proyecto Android nativo**: mapa en WebView con aceleración por hardware, servicio de GPS en primer plano con WakeLock, canal de notificaciones de máxima prioridad e importación de rutas de Wikiloc.
 

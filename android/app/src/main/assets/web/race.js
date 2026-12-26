@@ -21,6 +21,13 @@ const RaceMath = {
     const start=Math.max(0,Math.min(i-2,rows.length-limit));
     return rows.slice(start,start+limit);
   },
+  gapLabel(ms) {
+    if(!Number.isFinite(ms))return 'Sin tiempo';
+    const seconds=Math.round(Math.abs(ms)/1000);
+    if(!seconds&&ms)return 'menos de 1 s';
+    const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds%3600/60),rest=seconds%60;
+    return [hours?hours+' h':'',minutes?minutes+' min':'',rest||(!hours&&!minutes)?rest+' s':''].filter(Boolean).join(' ');
+  },
   seconds(ms) { return (ms / 1000).toLocaleString('es', {maximumFractionDigits: 3}); },
   time(ms) {
     if (!Number.isFinite(ms) || ms < 0) return '—';
@@ -102,13 +109,19 @@ class RallyRacePanel {
   constructor(app) {
     this.app = app; this.data = null; this.session = null; this.lastAlong = null; this.lastFix = 0; this.ranges = []; this.track = null;
     this.$ = id => document.getElementById(id);
+    this.$('race-use-goal').onclick=()=>{
+      if(!this.context().board?.self)return;
+      this.$('race-enabled').checked=true;this.save();this.render();
+      if(this.app.cockpit){this.app.cockpit.preferences.rivals=true;this.app.cockpit.$('pref-rivals').checked=true;this.app.cockpit.savePreferences();this.app.cockpit.applyPreferences();this.app.cockpit.setupActive=false;}
+      this.app.openModal(false);
+    };
     this.importTicket=0;
     this.$('race-import').onclick = () => this.importResults();
     this.$('race-category-filter').onchange=()=>{this.$('race-rider-search').value='';this.renderEntries();};
     this.$('race-rider-search').oninput=()=>this.renderEntries();
     this.$('race-url').oninput=()=>{if(this.data&&this.$('race-url').value.trim()!==this.data.url){this.stop('Enlace cambiado: carga los participantes de esta carrera.');this.$('race-entry-table').replaceChildren();this.$('race-self').disabled=true;this.$('race-event-title').textContent='Nueva carrera pendiente de cargar';this.$('race-source').textContent='Pulsa Actualizar resultados para cargar este enlace.';}};
     for (const id of ['race-self','race-scope','race-stage','race-target','race-reference','race-forecast','race-start','race-end','race-enabled']) {
-      this.$(id).onchange = () => { this.stop('Configuración cambiada; inicia de nuevo el prime.'); if (id === 'race-stage') this.syncRange(); if (id === 'race-start' || id === 'race-end') this.storeNextRange(); this.render(); this.renderEntries(); this.save(); };
+      this.$(id).onchange = () => { this.stop('Configuración cambiada; inicia de nuevo el prime.'); if(id==='race-self'){const rider=this.data?.riders.find(r=>r.bib===this.$('race-self').value);let completed=0;for(const time of rider?.stages||[]){if(!Number.isFinite(time))break;completed++;}this.$('race-stage').value=String(Math.max(1,completed));this.$('race-scope').value='category';this.$('race-target').value='next';this.syncRange();} if (id === 'race-stage') this.syncRange(); if (id === 'race-start' || id === 'race-end') this.storeNextRange(); this.render(); this.renderEntries(); this.save(); };
     }
     this.$('race-whole-route').onclick = () => {
       if (!app.route) return this.message('Carga primero el GPX.');
@@ -152,7 +165,7 @@ class RallyRacePanel {
     this.$('race-stage').replaceChildren(...data.stages.map((name,i) => new Option(name, String(i+1))));
     this.$('race-stage').value = String(Math.max(1,Math.min(data.stages.length,Number(preferences.stage)||1)));
     if (preferences.scope) this.$('race-scope').value = preferences.scope;
-    if (preferences.target && ['next','leader','podium'].includes(preferences.target)) this.$('race-target').value = preferences.target;
+    if(preferences.target){if(![...this.$('race-target').options].some(o=>o.value===preferences.target))this.$('race-target').add(new Option('Objetivo guardado',preferences.target));this.$('race-target').value=preferences.target;}
     this.$('race-event-title').textContent=data.title||data.url.split('/').pop().replaceAll('-',' ');
     const selected=data.riders.find(r=>r.bib===this.$('race-self').value);
     this.$('race-category-filter').replaceChildren(new Option('Todas las categorías',''),...Array.from(new Set(data.riders.map(r=>r.category))).sort((a,b)=>a.localeCompare(b,'es')).map(c=>new Option(c,c)));
@@ -238,7 +251,7 @@ class RallyRacePanel {
     const references = new Map((board?.rows || []).map(r => [r.bib, mode==='forecast' && r.bib!==target?.bib ? null : this.referenceFor(r, count, mode)]));
     let projected = null;
     const s = this.session;
-    if (s && board?.self && this.track && mode !== 'forecast' && (s.sim === this.app.simulating || s.finished!==null) && !this.app.isOffRoute && (s.finished!==null || performance.now()-this.lastFix<10000)) {
+    if (s && !s.automatic && board?.self && this.track && mode !== 'forecast' && (s.sim === this.app.simulating || s.finished!==null) && !this.app.isOffRoute && (s.finished!==null || performance.now()-this.lastFix<10000)) {
       const elapsed = s.finished ?? Math.max(0,(s.sim ? this.app.simElapsedSec*1000 : performance.now())-s.clock);
       const along = Math.max(s.start,Math.min(s.end,this.lastAlong ?? s.start));
       const fraction = this.track.between(s.start,along)/this.track.between(s.start,s.end);
@@ -258,8 +271,10 @@ class RallyRacePanel {
         || board.rows[0];
       s.targetPosition = target.position;
     }
+    const estimated=Boolean(s?.automatic&&Number.isFinite(s.baselineMs));
+    if(estimated)for(const rider of board?.rows||[])references.set(rider.bib,s.baselineMs);
     const reference = references.get(target?.bib);
-    return {board, target, count, published, mode, projected, references, budget:RaceMath.objective(board?.self, target, reference)};
+    return {board, target, count, published, mode, projected, references, estimated, budget:RaceMath.objective(board?.self, target, reference)};
   }
   routeChanged() {
     this.stop('GPX cambiado: vuelve a asignar inicio y fin del próximo prime.');
@@ -279,7 +294,7 @@ class RallyRacePanel {
     // Do not overwrite the actual stage boundaries or the user's real settings.
     this.demo = true;
     const c = this.context();
-    if (!(c.budget > 0)) { this.demo=false; this.message('Selecciona un piloto con tiempos de Prime 1 y 2 para el ensayo.'); return; }
+    if (!(c.budget > 0)) { this.demo=false; this.startAutomatic(this.app.simAlongM||0); return; }
     this.track ||= new RaceTrack(this.app.route);
     this.app.simAlongM=0; this.app.simIndex=0; this.app.lastSeg=0; this.app.simElapsedSec=0;
     this.lastAlong=0; this.lastFix=performance.now();
@@ -304,7 +319,20 @@ class RallyRacePanel {
     this.message('Prime en marcha · objetivo estimado ' + RaceMath.time(c.budget));
     this.app.openModal(false); this.render();
   }
-  updatePosition(along) { this.lastAlong = along; this.lastFix = performance.now(); if (this.enabled) this.render(); }
+  startAutomatic(along){
+    const c=this.context(),route=this.app.route;
+    if(!c.board?.self||!route||c.count>=this.data.stages.length||route.totalM-along<20)return;
+    this.session={start:along,end:route.totalM,automatic:true,baselineMs:null,sim:this.app.simulating,clock:this.app.simulating?this.app.simElapsedSec*1000:performance.now(),finished:null};
+    this.message('Estimación automática hasta el final del GPX. Midiendo tu ritmo inicial…');
+  }
+  updatePosition(along) {
+    this.lastAlong=along;this.lastFix=performance.now();
+    if(this.enabled&&!this.session&&!this.app.isOffRoute&&!this.app.navigation?.active&&(this.app.simulating||this.app.watchId!==null))this.startAutomatic(along);
+    if(this.session?.automatic&&!Number.isFinite(this.session.baselineMs)){
+      const sample=this.observedPace();if(sample.valid)this.session.baselineMs=sample.elapsed*sample.distance/sample.travelled;
+    }
+    if(this.enabled)this.render();
+  }
   observedPace() {
     const s = this.session;
     const invalid = reason => ({valid:false, reason});
@@ -333,6 +361,7 @@ class RallyRacePanel {
     this.$('race-forecast').disabled = c.mode !== 'forecast';
     const ladder = this.$('race-ladder'); ladder.replaceChildren();
     const compact = this.$('race-positions'); compact.replaceChildren();
+    if(this.$('race-use-goal'))this.$('race-use-goal').disabled=!c.board?.self;
     if (!c.board?.self) {
       dom.rivalBadge.textContent = 'SIN CLASIFICACIÓN'; dom.ghostDelta.textContent = '—';
       dom.ghostTargetCP.textContent = 'Selecciona tu dorsal y un prime terminado';
@@ -343,22 +372,26 @@ class RallyRacePanel {
     dom.ghostDelta.className = 'ghost-delta ' + (me.position===1 ? 'ahead' : 'behind');
     dom.ghostDelta.textContent = '';
     const final = c.count === this.data.stages.length;
-    dom.ghostTargetCP.textContent = final ? 'Final publicado' : 'Aumento de promedio · km/h';
+    dom.ghostTargetCP.textContent = final ? 'Final publicado' : c.estimated?'Aumento estimado · km/h':'Aumento de promedio · km/h';
     dom.ghostTargetCP.title = `Puestos publicados tras ${this.data.stages[c.count-1]}. Cada fila compara el promedio restante requerido con tu promedio de avance observado; no es la velocidad instantánea.`;
-    const steps = me.position===1 ? c.board.rows.filter(r=>r!==me).slice(0,1) : c.board.rows.slice(0,i).reverse();
-    for (const r of steps) {
-      const gap = Math.abs(me.accumulated-r.accumulated);
-      const button = document.createElement('button'); button.className = 'race-step';
-      const goal = RaceMath.objective(me,r,c.references.get(r.bib));
-      button.textContent = `${me.position===1 ? 'Defender ante' : 'Llegar a'} P${r.position} · ${RaceMath.seconds(gap)} s${goal>0 && !final ? ' · prime ≤ '+RaceMath.time(goal) : ''}`;
-      button.onclick = () => this.choose(r.position);
-      button.setAttribute('aria-pressed', String(c.target?.bib===r.bib)); ladder.append(button);
-
-    }
+    const selector=this.$('race-target'),previous=selector.value;
+    const automatic=new Option(me.position===1?'Mantener el primer puesto':'Al competidor de delante · automático','next');
+    const ahead=c.board.rows.slice(0,i);
+    const signature=JSON.stringify([me.bib,...ahead.map(r=>[r.position,r.bib,r.name])]);
+    if(selector.dataset.signature!==signature){selector.replaceChildren(automatic,...ahead.map(r=>new Option(`Puesto ${r.position} · ${r.name}`,`position:${r.position}`)));selector.dataset.signature=signature;}
+    const chosen=previous==='leader'?'position:1':previous==='podium'?`position:${Math.min(3,me.position-1)}`:previous;
+    selector.value=[...selector.options].some(o=>o.value===chosen)?chosen:'next';
+    const target=RaceMath.target(c.board,selector.value);
+    const goalSummary=document.createElement('p');goalSummary.className='race-goal-summary';
+    goalSummary.textContent=target?`Vas en el puesto ${me.position}. ${me.position===1?'Tu ventaja sobre':'Para alcanzar a'} ${target.name} (P${target.position})${me.position===1?' es de ':': recupera '}${RaceMath.gapLabel(me.accumulated-target.accumulated)}.`:`Vas en el puesto ${me.position}. No hay otro piloto con tiempos comparables.`;
+    const caption=document.createElement('p');caption.className='race-note';caption.textContent=`Diferencia acumulada publicada tras ${this.data.stages[c.count-1]}.`;
+    ladder.append(goalSummary,caption);
     const observed = final ? {valid:false,reason:'Carrera terminada; no hay un próximo prime para estimar el ritmo.'} : this.observedPace();
     for (const r of RaceMath.nearby(c.board.rows,me.bib)) {
       const row=document.createElement('div');row.className='timing-row'+(r.bib===me.bib?' timing-self':'');
       const pace = RaceMath.towerPace(me, r, c.references.get(r.bib), observed);
+      if(!observed.valid&&!final){pace.text=this.app.isOffRoute?'Fuera de ruta':this.session?'Midiendo…':'Activa GPS';}
+      if(c.estimated)pace.title+=' Estimación hasta el fin del GPX: se supone que los rivales mantienen tu ritmo inicial. No mide su velocidad real.';
       row.title=pace.title;
       row.setAttribute('aria-label', `${r.bib===me.bib ? 'Tu promedio' : 'Posición '+r.position}: ${pace.text}. ${pace.title}`);
       for (const [cls,text] of [['timing-pos',String(r.position)],['timing-driver',r.bib===me.bib?'TÚ':`P${r.position}`],['timing-gap',pace.text]]) {
@@ -366,15 +399,12 @@ class RallyRacePanel {
       }
       compact.append(row);
     }
-    const note = document.createElement('p'); note.className = 'race-note';
-    note.textContent = `Solo pilotos con los ${c.count} primes completos; ${c.board.missing} sin tiempos completos.${c.board.provisional ? ' Corte provisional: las penalizaciones no están asignadas por prime.' : ''}`;
-    ladder.append(note);
     if (final || !c.target) { dom.ghostReqSpeed.textContent = final ? 'Carrera terminada · clasificación oficial publicada' : 'Sin otra posición con tiempos comparables.'; return; }
     const gap = me.accumulated-c.target.accumulated;
     const aim = c.projected===1 ? 'P1 proyectada · conservar la ventaja estimada' : me.position===1 ? `Defender P1 · margen ${RaceMath.seconds(-gap)} s` : `Objetivo P${c.target.position} · recuperar ${RaceMath.seconds(gap)} s`;
     let advice = c.budget === null ? 'Asigna los límites del GPX para un prime anterior y el siguiente; o elige una referencia manual/publicada.' : c.budget<=0 ? 'Esa referencia no permite alcanzar el objetivo en un solo prime.' : `Próximo prime: ${RaceMath.time(c.budget)} o menos`;
     const s = this.session;
-    if (s) {
+    if (s && !s.automatic) {
       if (s.sim !== this.app.simulating && s.finished===null && !(s.sim && this.app.watchId===null)) { this.stop('Modo GPS/simulador cambiado. Inicia de nuevo el prime.'); }
       else {
         const elapsed = s.finished ?? Math.max(0, (s.sim ? this.app.simElapsedSec*1000 : performance.now()) - s.clock);
@@ -393,7 +423,7 @@ class RallyRacePanel {
         else if (pace.eta===null) advice = 'Midiendo ritmo · avanza al menos 20 m desde la salida';
         else {
           dom.ghostHud.dataset.pace = pace.good ? 'good' : 'behind';
-          advice = pace.good ? 'Buen ritmo para el objetivo' : `Faltan recuperar ${RaceMath.seconds(Math.round(pace.eta-budget))} s`;
+          advice = pace.good ? 'Buen ritmo para el objetivo' : `Tiempo estimado por recuperar: ${RaceMath.gapLabel(pace.eta-budget)}`;
 
         }
       }
@@ -406,7 +436,8 @@ class RallyRacePanel {
       }
     } else { this.goodSince=null; this.goodAnnounced=false; }
     const label = this.demo ? 'Simulación' : 'Objetivo';
-    const summary = c.budget === null ? 'Configura el prime en Rutas' : advice;
+    const recovery=c.estimated?RaceMath.towerPace(me,c.target,c.references.get(c.target.bib),observed):null;
+    const summary = s?.automatic ? (observed.valid?`Hasta el fin del GPX: ${recovery?.text||'Midiendo…'}. Rivales al ritmo inicial supuesto.`:observed.reason) : c.budget === null ? `Diferencia publicada: ${RaceMath.gapLabel(gap)}${me.position===1?' de ventaja':' por recuperar'}. Ritmo aún no disponible.` : advice;
     dom.ghostReqSpeed.textContent = `${label} · ${me.position === 1 ? 'defender P1' : 'alcanzar P'+c.target.position}\n${summary}`;
   }
 }

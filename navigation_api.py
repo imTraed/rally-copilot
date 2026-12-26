@@ -17,6 +17,25 @@ USER_AGENT = 'RallyCopilot/1.0 (user-requested navigation)'
 GEOCODER = os.environ.get('RALLY_GEOCODER_URL', 'https://nominatim.openstreetmap.org/search')
 ROUTER = os.environ.get('RALLY_ROUTER_URL', 'https://router.project-osrm.org/route/v1/driving')
 
+# Senderos: Valhalla de FOSSGIS, que admite como máximo una consulta por segundo.
+# Dificultad 4 (sac_scale): incluye senderos de montaña, no escalada.
+FOOT_ROUTER = os.environ.get('RALLY_FOOT_ROUTER_URL', 'https://valhalla1.openstreetmap.de/route')
+_foot_lock = threading.Lock()
+_last_foot = 0.0
+
+def fetch_route(profile, points):
+    global _last_foot
+    if profile != 'foot':
+        # Sin radio máximo: llega a la vía más cercana y el mapa marca aparte lo que quede sin camino.
+        coords=';'.join(f'{lon},{lat}' for lon,lat in points)
+        return fetch_json(ROUTER.rstrip('/')+'/'+coords+'?overview=full&geometries=geojson&steps=true&alternatives=false')
+    query={'locations':[{'lat':lat,'lon':lon} for lon,lat in points],'costing':'pedestrian',
+      'costing_options':{'pedestrian':{'max_hiking_difficulty':4}},'format':'osrm','shape_format':'geojson'}
+    with _foot_lock:
+        time.sleep(max(0,1.1-(time.monotonic()-_last_foot)))
+        try: return fetch_json(FOOT_ROUTER+'?'+urllib.parse.urlencode({'json':json.dumps(query,separators=(',',':'))}))
+        finally: _last_foot=time.monotonic()
+
 def coordinate(p):
     if not isinstance(p, dict): raise ValueError('Punto no válido.')
     lat, lon = float(p.get('lat')), float(p.get('lon'))
@@ -59,13 +78,14 @@ def route():
         raw=body.get('points')
         if not isinstance(raw,list) or not 2<=len(raw)<=8: raise ValueError('Elige origen, destino y hasta seis paradas.')
         points=[coordinate(p) for p in raw]
+        profile='foot' if body.get('profile')=='foot' else 'car'
     except (ValueError,TypeError): return jsonify(error='Revisa origen, destino y paradas: coordenadas no válidas.'),400
-    key=tuple((round(p['lon'],6),round(p['lat'],6)) for p in points)
+    path=tuple((round(p['lon'],6),round(p['lat'],6)) for p in points)
+    key=(profile,path)
     cached=_route_cache.get(key)
     if cached and time.monotonic()-cached[0]<600: return jsonify(cached[1])
-    coords=';'.join(f'{lon},{lat}' for lon,lat in key)
     try:
-        data=fetch_json(ROUTER.rstrip('/')+'/'+coords+'?overview=full&geometries=geojson&steps=true&alternatives=false&radiuses='+';'.join('100' for _ in points))
+        data=fetch_route(profile,path)
         if data.get('code')!='Ok' or not data.get('routes'):
             return jsonify(error='No hay recorrido por vías cartografiadas cerca de esos puntos. Usa el GPX oficial para trochas; no se dibujará una recta como carretera.'),422
         r=data['routes'][0]; geometry=r.get('geometry',{})
@@ -75,8 +95,8 @@ def route():
             for step in leg.get('steps',[]):
                 steps.append({k:step.get(k) for k in ['name','distance','duration','maneuver','geometry']})
         result={'geometry':geometry,'distance':r['distance'],'duration':r['duration'],'steps':steps,
-          'waypoints':data.get('waypoints',[]),'provider':'OSRM · OpenStreetMap','profile':'car',
-          'notice':'Recorrido para coche por vías conocidas. No certifica que una trocha sea transitable.'}
+          'waypoints':data.get('waypoints',[]),'provider':'OSRM · OpenStreetMap','profile':profile,
+          'notice':'Vías conocidas; no certifica que una trocha sea transitable.'}
         if len(_route_cache)>100: _route_cache.clear()
         _route_cache[key]=(time.monotonic(),result)
         return jsonify(result)
