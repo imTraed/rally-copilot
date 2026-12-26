@@ -2,6 +2,8 @@
 
 Open-source off-road GPS copilot for rally raid: off-route detection, ghost mode against rival times, smartwatch alerts, GPX and Wikiloc routes.
 
+**[⬇ Descargar APK para Android / Download the Android APK](https://github.com/imTraed/rally-copilot/releases/latest)**
+
 [English](#english) | [Español](#español)
 
 <p align="center">
@@ -49,6 +51,10 @@ It runs as a web app / PWA served by a small Python backend, and there is also a
 | Web / PWA | JavaScript, MapLibre GL, Service Worker, Web Audio API |
 | Android | Java, Gradle, WebView, foreground service |
 | Tests | Python (unittest), Node test scripts, Java (`CoreTest`) |
+
+### Install on Android
+
+Download the APK from the [latest release](https://github.com/imTraed/rally-copilot/releases/latest), open it on your phone and allow installs from your browser. Android 6 or later. Test build: alerts have been checked with a simulated drill, not yet in a race.
 
 ### Getting started
 
@@ -120,6 +126,10 @@ Funciona como app web / PWA servida por un pequeño backend en Python, y además
 | Web / PWA | JavaScript, MapLibre GL, Service Worker, Web Audio API |
 | Android | Java, Gradle, WebView, servicio en primer plano |
 | Pruebas | Python (unittest), scripts de Node, Java (`CoreTest`) |
+
+### Instalar en Android
+
+Descarga el APK de la [última versión](https://github.com/imTraed/rally-copilot/releases/latest), ábrelo en el celular y permite instalar apps desde tu navegador. Android 6 o superior. Versión de prueba: los avisos se comprobaron con un simulacro, todavía no en una carrera.
 
 ### Cómo empezar
 
