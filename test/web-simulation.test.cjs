@@ -60,6 +60,11 @@ assert(!classes.has('off-route-active'));
 app.triggerOffRouteAlert(85, 'N', 0);
 app.updateStatusOnRoute();
 assert(!classes.has('off-route-active'));
+// Empezar lejos no es un desvío; llegar a la ruta activa los avisos.
+app.simulating = false; app.thresholdM = 40; app.armed = null;
+assert(app.approaching(4684)); assert(app.approaching(300)); assert(!app.approaching(30)); assert(!app.approaching(300));
+app.armed = null; assert(!app.approaching(200));
+app.triggerOffRouteAlert(4684, 'E', 85); assert.equal(app.dom.alertTitle.innerText, 'Fuera de ruta · 4.7 km'); app.updateStatusOnRoute();
 console.log('OK: movement, speed changes, stopped clock, deviation, rival gap, pace and full-screen alert.');
 
 // Reacquire a real GPS fix far beyond the old local search window.

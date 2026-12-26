@@ -23,6 +23,14 @@ public final class WatchText {
         return m < 1000 ? Math.round(m) + " m" : String.format(Locale.US, "%.1f km", m / 1000);
     }
 
+    /**
+     * Los metros como número de llamada: muchos relojes solo muestran el número. Siempre seis cifras, para
+     * que nunca coincida con uno de emergencias (911, 112…) si alguien devuelve la llamada desde el reloj.
+     */
+    public static String callNumber(double m) {
+        return String.format(Locale.US, "%06d", Math.max(0, Math.min(999999, Math.round(m))));
+    }
+
     /** Hacia dónde queda la ruta según tu sentido de marcha. Vacío si no se conoce el rumbo. */
     public static String side(double bearingToRoute, double heading) {
         if (Double.isNaN(heading)) return "";

@@ -1,111 +1,279 @@
-/* Capa visual: pino y naranja de sendero. Se carga después de style.css. */
-:root { --pine:#0f4d38; --trail:#ff6a13; --soft:#f1f5f1; --shadow:0 6px 24px #0b241a26; --font-hud:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-body, #map { background:#dfe6dc; }
-button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--trail); outline-offset:2px; }
+/* Capa visual de Rally Copilot: noche, lima y letra compacta. Se carga después de style.css. */
+@font-face { font-family:Cumbre; src:url(fonts/cumbre.woff) format("woff"); font-display:swap; }
+:root { --display:Cumbre,Impact,"sans-serif-condensed",sans-serif; --night:#17191e; --contrast:#eff1e9; --on-contrast:#15170d; --contrast-muted:#52574a; --track:#3f4550; --warn:#ffc25c; --demo-danger:#4a2a24; --demo-danger-ink:#ff9a80; --icon-filter:invert(1); --shadow:0 8px 28px #0007; }
+/* Modo claro: mismo lima en botones; en textos y trazos, un verde oscuro que se lee al sol. */
+:root[data-mode="light"] { color-scheme:light; --ink:#15170d; --muted:#565c4c; --surface:#ffffff; --soft:#e7e9df; --line:#c9cdbd; --accent:#4b6400; --danger-ink:#b3290c; --success:#2f6f14;
+  --night:#f7f8f3; --contrast:#1c1f25; --on-contrast:#f3f4ee; --contrast-muted:#b4bac3; --track:#c6cbb9; --warn:#8a4b00; --demo-danger:#fbdcd4; --demo-danger-ink:#9c2408; --icon-filter:none; --shadow:0 6px 22px #15170d38; }
+body, #map { background:var(--night); }
+button { color:inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+button:disabled { opacity:.45; cursor:default; }
 .ic { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; display:block; margin:auto; }
 body:not(.is-native) .native-only { display:none; }
 
+/* Cumbre es muy pesada: solo a 20 px o más. El texto pequeño usa --font-hud, que no se empasta. */
+h2, h3, h4, #trip-tiles strong, #trip-tiles b, #settings-stop, #route-action-start, #drive-status, .btn-action, .btn-secondary, #setup-route-name, #sim-speed-value, .btn-sim, .route-secondary-actions span, #map-search-slot button { font-family:var(--display); font-weight:400!important; letter-spacing:.3px!important; }
+
 /* Botones */
-.btn-action, .modal-box .btn-action, #setup-start, #route-action-start, #map-search-slot button { background:var(--pine); color:#fff; }
-#setup-start, #route-action-start { background:var(--trail); color:#24100a; font-weight:800; }
-#customize-panel .btn-action, #customize-panel .btn-secondary { width:100%; border:0; border-radius:12px; font-weight:700; margin-top:10px; padding:12px; }
-#customize-panel .btn-secondary { background:var(--soft); color:var(--ink); }
-button:disabled { opacity:.45; cursor:default; }
+.btn-action, .modal-box .btn-action, #setup-start, #map-search-slot button { background:var(--lime); color:var(--on-accent); font-size:21px!important; }
+.btn-secondary, .modal-box .btn-secondary { background:var(--soft); color:var(--ink); font-size:20px!important; }
+#customize-panel .btn-action, #customize-panel .btn-secondary { width:100%; border:0; border-radius:14px; margin-top:10px; padding:12px; }
+.form-select, .form-input, #settings-map-slot select { background:var(--night); border:1px solid var(--line); color:var(--ink); border-radius:12px; }
+::placeholder { color:var(--muted); opacity:1; }
 
 /* Barra superior */
-#map-search-bar, #trip-card, .map-first .speed-card, #customize-panel, .map-first #navigation-panel, #sim-toolbar, #ghost-hud, #alert-banner { border:0; box-shadow:var(--shadow); }
-#open-customize { border:0; background:var(--soft); color:var(--pine); border-radius:12px; }
+#map-search-bar, #trip-card, #customize-panel, .map-first #navigation-panel, #sim-toolbar, #ghost-hud, #alert-banner { border:0; box-shadow:var(--shadow); }
+#map-search-bar { background:var(--surface); border-radius:20px; }
+#map-search-slot input { color:var(--ink); }
+#open-customize { border:0; background:var(--soft); color:var(--ink); border-radius:13px; }
 .focus-driving:not(.navigation-active) #map-search-slot { display:none; }
 .focus-driving:not(.navigation-active) #map-search-bar { width:auto; }
 
-/* Botones redondos del mapa */
-#map-quick-actions { flex-direction:column; gap:10px; right:20px; bottom:28px; }
-#map-quick-actions button, #map-center { width:52px; height:52px; padding:0!important; border:0; border-radius:50%; color:var(--pine); background:#fff; box-shadow:var(--shadow); }
-.map-first .maplibregl-ctrl-top-right { top:230px; right:12px; }
-.maplibregl-ctrl-group { border:0!important; border-radius:16px!important; box-shadow:var(--shadow)!important; }
+/* Tarjeta del recorrido en mosaico */
+#trip-card { position:absolute; z-index:3; left:20px; bottom:28px; width:min(400px,calc(100% - 112px)); background:var(--night); border-radius:26px; padding:16px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+#trip-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 4px; }
+#route-action-name { font-size:31px; line-height:1.08; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; }
+#guard-chip { background:none; flex:none; font-size:13px; font-weight:600; color:var(--accent); border:1px solid var(--accent); border-radius:20px; padding:5px 11px; }
+#guard-chip::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; margin-right:7px; }
+#guard-chip[data-state="off"] { color:var(--warn); border-color:var(--warn); }
+#trip-tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.tile, .map-first .speed-card { position:static; width:auto; min-width:0; min-height:92px; border:0; border-radius:16px; background:var(--soft); color:var(--ink); padding:11px 14px; display:flex; flex-direction:column; justify-content:space-between; text-align:left; box-shadow:none; overflow:hidden; }
+.tile>span:not([hidden]) { font-size:14px; font-weight:500; color:var(--muted); }
+#trip-tiles strong, #trip-tiles b { font-size:47px; line-height:1; white-space:nowrap; }
+#trip-tiles #big-speed { display:inline; }
+#trip-tiles small { font-size:26px; }
+.tile-light { background:var(--contrast); color:var(--on-contrast); }
+.tile-light>span:not([hidden]) { color:var(--contrast-muted); }
+#settings-stop { flex-direction:row; align-items:center; justify-content:center; gap:12px; background:var(--lime); color:var(--on-accent); font-size:33px; }
+#settings-stop i { width:18px; height:20px; border:solid var(--on-accent); border-width:0 7px; }
+body:not(.trip-live) .live-only, .trip-live .idle-only { display:none!important; }
+.hide-speed.trip-live #settings-stop { grid-column:1/-1; min-height:60px; }
+.off-route-active .tile-light { background:var(--danger); color:var(--on-accent); }
+.off-route-active .tile-light>span:not([hidden]) { color:var(--on-accent); }
+.navigation-active .tile-light, .navigation-active #elevation { display:none!important; }
+.navigation-active #settings-stop { grid-column:1/-1; }
 
-/* Tarjeta del recorrido */
-#trip-card { position:absolute; z-index:3; left:20px; bottom:28px; width:min(400px,calc(100% - 112px)); background:#fff; border-radius:22px; padding:16px 18px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .map-first #route-action, .map-first #bottom-hud, .map-first.focus-driving #bottom-hud { position:static; width:auto; padding:0; border:0; box-shadow:none; background:none; border-radius:0; transform:none; }
-.map-first #route-action { gap:12px; }
-#route-action-name { font-size:16px; font-weight:750; letter-spacing:-.2px; }
-#route-action-start { border-radius:14px; padding:12px 18px; }
-.trip-line { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
-.trip-line strong { font-size:20px; letter-spacing:-.4px; font-variant-numeric:tabular-nums; }
-.trip-line span { font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap; }
-#elevation { display:block; width:100%; height:48px; margin-top:10px; }
-#elevation-all { fill:#d3e2d8; }
-#elevation-done { fill:var(--trail); }
-.bar-track { height:5px; margin:8px 0; background:#e3eae4; }
+#route-action-start { width:100%; min-height:64px; display:flex; align-items:center; gap:14px; padding:7px 18px 7px 7px; border:0; border-radius:17px; background:var(--lime); color:var(--on-accent); font-size:33px; text-align:left; }
+.start-icon { width:50px; height:50px; display:grid; place-items:center; border-radius:12px; background:#f7f8f3; }
+.chevrons { margin-left:auto; width:46px; height:16px; }
+.chevrons::before { content:""; display:block; width:100%; height:100%; background:currentColor; clip-path:polygon(0 0,6% 0,24% 50%,6% 100%,0 100%,18% 50%,0 0,38% 0,44% 0,62% 50%,44% 100%,38% 100%,56% 50%,38% 0,76% 0,82% 0,100% 50%,82% 100%,76% 100%,94% 50%,76% 0); }
+#elevation { display:block; width:100%; height:50px; }
+#elevation-all { fill:var(--track); }
+#elevation-done { fill:var(--accent); }
+.bar-track { height:5px; margin:8px 0; background:var(--track); }
 #elevation:not([hidden]) + .bar-track { margin-top:0; border-radius:0 0 5px 5px; }
-.bar-fill { background:var(--trail); }
-.progress-labels { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
-.trip-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.trip-foot:not(:has(>:not([hidden]))) { display:none; }
-#guard-chip { font-size:12px; font-weight:700; color:var(--success); display:flex; align-items:center; gap:8px; }
-#guard-chip::before { content:""; width:8px; height:8px; border-radius:50%; background:#1aa566; }
-#settings-stop { margin-left:auto; border:0; border-radius:12px; padding:0 18px; background:#fdeceb; color:var(--danger); font-weight:700; }
-.focus-driving.hide-distance #trip-card { width:auto; }
+.bar-fill { background:var(--lime); }
+.progress-labels { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
 
-/* Velocidad y estado */
-.map-first .speed-card { top:92px; border-radius:22px; width:112px; padding:14px 8px; }
-.speed-card .eyebrow { display:none; }
-#big-speed { font-size:46px; }
-.map-first #drive-status { top:24px; right:20px; left:auto; max-width:calc(100% - 110px); font-size:13px; letter-spacing:0; font-weight:700; padding:11px 16px; box-shadow:var(--shadow); }
+/* Botones del mapa: siempre justo encima de la tarjeta */
+#map-quick-actions { position:absolute; right:0; bottom:calc(100% + 12px); display:flex; flex-direction:column; gap:8px; }
+#map-quick-actions button, #map-center { width:58px; height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px!important; font-weight:600; padding:0!important; border:0; border-radius:16px; color:var(--ink); background:var(--night); box-shadow:var(--shadow); }
+#map-quick-actions #map-center { color:var(--accent); }
+.map-first #sim-toolbar, .map-first.focus-driving #sim-toolbar { position:absolute; left:0; right:64px; top:auto; bottom:calc(100% + 12px); width:auto; max-height:none; background:var(--night); border-radius:22px; }
+.sim-title { font-size:16px; }
+.btn-sim { font-size:20px; }
+#sim-speed-value { font-size:26px; }
+.btn-sim { background:var(--soft); border:0; border-radius:12px; }
+.btn-sim.active { background:var(--lime); color:var(--on-accent); }
+.btn-sim.danger { background:var(--demo-danger); color:var(--demo-danger-ink); }
+#sim-speed { accent-color:var(--accent); }
+
+/* Estado y alerta */
+.map-first #drive-status { top:24px; right:20px; left:auto; max-width:calc(100% - 110px); font-size:22px; padding:9px 17px; border-radius:24px; background:var(--night); color:var(--accent); border:1px solid var(--accent); }
+.map-first #drive-status[data-state="waiting"] { color:var(--warn); border-color:var(--warn); background:var(--night); }
+.map-first #drive-status[data-state="danger"] { background:var(--danger); border-color:var(--danger); color:var(--on-accent); }
 .navigation-active #drive-status { display:none; }
-#drive-status[data-state="demo"] { background:#e1f0e8; color:var(--pine); }
+#off-route-screen { z-index:1; background:#ff3c1430; box-shadow:inset 0 0 0 8px var(--danger), inset 0 0 90px 20px #ff3c1499; }
+#alert-banner.off-route, .off-route-active #alert-banner { background:var(--danger); color:var(--on-accent); border:0; border-radius:22px; }
+#alert-banner.off-route :is(p,.alert-icon,.alert-arrow-box) { color:var(--on-accent); border-color:#15170d44; }
+#alert-banner.approach { background:var(--night); color:var(--ink); border-radius:22px; }
+#alert-banner.on-route-recovered { background:var(--lime); color:var(--on-accent); border:0; border-radius:22px; }
+#alert-banner.on-route-recovered :is(p,.alert-icon,.alert-arrow-box) { color:var(--on-accent); border-color:#15170d44; }
+.alert-titles h2 { font-size:39px; line-height:1; }
+.alert-titles p { font-size:16px; font-weight:600; margin-top:6px; }
+.arrow-needle { font-family:var(--display); font-size:56px; line-height:1; }
 
-/* Alerta de desvío: lo más visible de la pantalla. El tinte cubre el mapa, no los datos. */
-#off-route-screen { z-index:1; }
-#alert-banner.off-route { background:var(--danger); color:#fff; border:0; border-radius:22px; }
-.off-route-active #alert-banner { border:0; }
-#alert-banner.off-route .alert-titles p, #alert-banner.off-route .alert-icon, #alert-banner.off-route .alert-arrow-box { color:#fff; }
-#alert-banner.off-route .alert-arrow-box { border-color:#ffffff55; }
-#alert-banner.off-route .arrow-needle { font-size:40px; line-height:1; }
-#alert-banner.on-route-recovered { border:0; border-radius:22px; }
-
-/* Marcadores */
-.waypoint-pin { border:0; background:#fff; color:var(--ink); border-radius:20px; padding:5px 11px; font-weight:700; box-shadow:0 2px 8px #0b241a45; }
-.waypoint-pin.start { background:var(--pine); color:#fff; }
-.waypoint-pin.finish { background:var(--ink); color:#fff; }
-.racer-heading-cone:after { background:var(--pine); }
+/* Mapa */
+.waypoint-pin { border:0; background:var(--night); color:var(--ink); border-radius:9px; padding:5px 10px; font-size:14px; font-weight:700; box-shadow:0 2px 8px #0008; }
+.waypoint-pin.start { background:var(--lime); color:var(--on-accent); }
+.waypoint-pin.finish { background:var(--contrast); color:var(--on-contrast); }
+.racer-heading-cone { background:var(--on-accent); }
+.racer-heading-cone:after { background:var(--lime); }
+.map-first .maplibregl-ctrl-top-right { top:92px; right:12px; }
+.maplibregl-ctrl-group { background:var(--night)!important; border:0!important; border-radius:16px!important; box-shadow:var(--shadow)!important; }
+.maplibregl-ctrl-group button+button { border-color:var(--line)!important; }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { filter:var(--icon-filter); }
+.maplibregl-popup-content { background:var(--night)!important; color:var(--ink); border-radius:12px!important; }
+.maplibregl-popup-tip { display:none; }
+.maplibregl-ctrl-attrib { background:var(--night)!important; color:var(--muted); }
+.maplibregl-ctrl-attrib-button { filter:var(--icon-filter); }
 
 /* Paneles */
-#customize-panel h2, .route-dialog-header h3 { letter-spacing:-.6px; }
+#customize-panel, .map-first #navigation-panel, #modal-load .modal-box { background:var(--night); border-radius:26px; }
+#customize-panel h2, .route-dialog-header h3 { font-size:44px; line-height:1; }
+#customize-panel h3, #navigation-panel h3 { font-size:27px; }
+#navigation-panel h4, .race-settings h3 { font-size:24px; }
+#customize-panel header button, .btn-close { background:var(--soft); color:var(--ink); }
 #watch-settings label { display:block; font-weight:600; margin-top:14px; }
 #watch-settings .form-select { margin-top:8px; }
 #watch-settings .setting-row { display:flex; margin-top:4px; }
-.help-list { padding-left:20px; font-size:14px; line-height:1.55; color:var(--muted); }
+.setting-row input[type=checkbox] { background:var(--track); }
+.setting-row input[type=checkbox]:before { background:#fff; }
+.setting-row input[type=checkbox]:checked { background:var(--lime); }
+.setting-row input[type=checkbox]:checked:before { background:var(--on-accent); }
+#pref-width, .setup-voice input { accent-color:var(--accent); }
+.help-list { padding-left:20px; font-size:15px; line-height:1.5; color:var(--muted); }
 .help-list li { margin:8px 0; }
-.race-note { font-size:13px; color:var(--muted); }
-.route-summary-card { position:relative; }
-#share-route { position:absolute; top:16px; right:16px; width:48px; height:48px; border:0; border-radius:50%; background:#fff; color:var(--pine); box-shadow:0 2px 8px #0b241a20; }
+.race-note { font-size:14px; color:var(--muted); }
+.setup-details>summary, .simple-extra>summary { font-size:15px; color:var(--ink); }
+.modal-overlay { background:#0009; }
+.route-summary-card { position:relative; background:var(--surface); border:0; border-radius:20px; }
+.route-summary-card #setup-route-name { font-size:38px; line-height:1.05; }
+#share-route { position:absolute; top:16px; right:16px; width:48px; height:48px; border:0; border-radius:14px; background:var(--soft); color:var(--accent); }
 .route-summary-card>.eyebrow, .route-summary-card>#setup-route-name { padding-right:60px; }
-.route-picker .btn-secondary { background:#fff!important; border:1px solid var(--line)!important; color:var(--pine)!important; }
+.route-picker .drop-zone { background:var(--night); border:1.5px dashed var(--accent); }
+#setup-start { min-height:62px; font-size:31px!important; border-radius:16px; }
+.route-secondary-actions button { background:var(--surface); border:0; border-radius:18px; }
+.route-secondary-actions span { font-size:25px; }
+.route-secondary-actions small { font-size:14px; }
+#map-quick-actions .ic { width:22px; height:22px; margin:0; }
+.trip-live #map-import { display:none; }
+.map-cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.map-cards button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 7px 11px; border:2px solid transparent; border-radius:16px; background:var(--soft); color:var(--ink); text-align:left; }
+.map-cards button[aria-pressed="true"] { border-color:var(--accent); }
+.map-cards svg { width:100%; height:62px; border-radius:10px; margin-bottom:6px; }
+.map-cards b { font-size:16px; padding:0 4px; }
+.map-cards small { font-size:13px; line-height:1.25; color:var(--muted); padding:0 4px; }
+.more-options { margin-top:18px; }
+.mode-switch { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:14px; background:var(--soft); }
+.mode-switch button { min-height:46px; border:0; border-radius:11px; background:none; color:var(--ink); font-size:16px; font-weight:600; }
+.mode-switch button[aria-pressed="true"] { background:var(--lime); color:var(--on-accent); }
+#saved-routes h4 { font-size:22px; margin:14px 0 8px; }
+#saved-routes-list { display:grid; gap:8px; max-height:236px; overflow:auto; }
+#saved-routes-list button { min-height:52px; padding:10px 14px; border:0; border-radius:14px; background:var(--soft); color:var(--ink); font-size:16px; font-weight:600; text-align:left; overflow-wrap:anywhere; }
+.route-picker .drop-zone b { font-size:19px; }
+.route-picker .drop-zone span { font-size:14px; }
 #wikiloc-form { margin-top:12px; display:grid; gap:10px; }
-#modal-load .modal-box { max-width:480px; }
+#ghost-hud, #ghost-hud[data-pace="good"] { background:var(--night); border-radius:20px; }
+.timing-row { font-size:18px; }
+.timing-self .timing-gap { font-size:16px; }
+
+/* Pines y ficha del lugar: ocupa el sitio de la tarjeta del recorrido mientras está abierta. */
+#place-card { position:absolute; z-index:8; left:20px; bottom:28px; width:min(400px,calc(100% - 112px)); max-height:calc(100% - 110px); overflow:auto; background:var(--night); border:0; border-radius:26px; padding:16px; box-shadow:var(--shadow); }
+#place-card[hidden] { display:none; }
+.place-open #trip-card { visibility:hidden; }
+.place-open #map-quick-actions { visibility:visible; }
+#place-head { display:flex; align-items:center; gap:10px; }
+#place-name { flex:1; min-width:0; background:none; border:0; border-bottom:1.5px dashed var(--line); color:var(--ink); font-family:var(--display); font-size:29px; padding:4px 2px; text-overflow:ellipsis; }
+#place-close { flex:none; width:48px; height:48px; border:0; border-radius:50%; background:var(--soft); color:var(--ink); font-size:26px; line-height:1; }
+#place-detail { margin:10px 2px 14px; font-size:14px; color:var(--muted); }
+#place-card .btn-action, #place-card .btn-secondary { width:100%; min-height:54px; border:0; border-radius:16px; }
+#place-card .btn-secondary { min-height:50px; }
+.place-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+#place-compass { margin-top:8px; }
+#place-status { margin:12px 2px 0; font-size:14px; line-height:1.4; color:var(--ink); }
+#place-status:empty { display:none; }
+#place-credit { margin:8px 2px 0; font-size:12px; color:var(--muted); }
+#place-credit a { color:var(--accent); }
+.drop-pin { width:36px; height:47px; cursor:grab; }
+.drop-pin svg { width:100%; height:100%; display:block; fill:var(--lime); stroke:#15170d; stroke-width:2.4; filter:drop-shadow(0 3px 4px #0006); }
+.drop-pin circle { fill:#15170d; stroke:none; }
+.saved-pin { box-sizing:border-box; width:38px; height:38px; min-width:0; min-height:0!important; padding:7px; border:2px solid #d8f34a; border-radius:50%; background:#15170d; box-shadow:0 2px 8px #0005; cursor:pointer; }
+.saved-pin svg { width:100%; height:100%; display:block; fill:#d8f34a; }
 
 @media(max-width:700px) {
-  #map-search-bar { border-radius:18px; }
-  #trip-card { left:12px; right:12px; width:auto; bottom:max(14px,env(safe-area-inset-bottom)); }
-  #map-quick-actions { right:12px; bottom:230px; }
+  #place-card { left:10px; right:10px; width:auto; bottom:max(10px,env(safe-area-inset-bottom)); }
+  #trip-card { left:10px; right:10px; width:auto; bottom:max(10px,env(safe-area-inset-bottom)); padding:14px; }
   .map-first .maplibregl-ctrl-top-right { display:none; }
-  .map-first .speed-card { top:86px; right:12px; width:96px; }
-  .map-first #drive-status { top:22px; right:12px; bottom:auto; left:auto; max-width:calc(100% - 96px); font-size:12px; }
-  .map-first #alert-banner { top:86px; left:12px; width:calc(100% - 132px); padding:16px; }
-  .map-first #ghost-hud, .map-first.focus-driving #ghost-hud { bottom:230px; width:calc(100% - 96px); }
-  .map-first #sim-toolbar, .map-first.focus-driving #sim-toolbar { left:12px; right:76px; bottom:210px; }
+  .map-first #drive-status { top:21px; right:12px; bottom:auto; font-size:21px; }
+  .map-first #alert-banner { top:86px; left:10px; width:calc(100% - 20px); padding:16px 18px; }
+  .map-first #ghost-hud, .map-first.focus-driving #ghost-hud { top:86px; bottom:auto; left:10px; width:calc(100% - 90px); max-height:32vh; }
   .map-first:has(#sim-toolbar:not([hidden])) #bottom-hud { visibility:visible; }
 }
 @media(min-width:701px) {
-  .map-first #alert-banner { top:24px; left:50%; transform:translateX(-50%); width:min(520px,calc(100% - 420px)); }
+  #map-quick-actions { position:fixed; right:20px; bottom:40px; }
+  .map-first #alert-banner { top:24px; left:50%; transform:translateX(-50%); width:min(520px,calc(100% - 480px)); }
   .map-first #ghost-hud, .map-first.focus-driving #ghost-hud { bottom:auto; top:92px; }
-  .map-first #sim-toolbar, .map-first.focus-driving #sim-toolbar { right:92px; bottom:28px; }
+  .map-first #sim-toolbar, .map-first.focus-driving #sim-toolbar { right:0; }
   .map-first:has(#sim-toolbar:not([hidden])) #bottom-hud { visibility:visible; }
-  .off-route-active #drive-status { display:none; }
 }
 @media(max-height:600px) and (orientation:landscape) {
-  .map-first .maplibregl-ctrl-top-right { display:none; }
-  #trip-card { bottom:14px; width:330px; }
+  .map-first .maplibregl-ctrl-top-right, #bottom-hud { display:none; }
+  .map-first #alert-banner { top:10px; left:352px; right:10px; width:auto; transform:none; padding:12px 16px; }
+  .alert-titles h2 { font-size:34px; }
+  .off-route-active #drive-status { display:none; }
+  #trip-card { bottom:10px; width:330px; gap:8px; padding:12px; }
+  #place-card { bottom:10px; width:330px; max-height:calc(100% - 20px); padding:12px; }
+  .navigation-active #map-search-slot { display:none; }
+  .navigation-active #map-search-bar { width:auto; }
+  .map-first #nav-instruction, .map-first.focus-driving #nav-instruction { top:10px; left:362px; right:10px; width:auto; max-width:440px; padding:12px 16px; }
+  .map-first #nav-instruction h2 { margin:4px 0; }
+  .map-first #nav-instruction button { width:auto; padding:6px 14px; margin-top:6px; }
+  .tile, .map-first .speed-card { min-height:66px; padding:8px 12px; }
+  #trip-tiles strong, #trip-tiles b { font-size:36px; }
   #map-quick-actions { flex-direction:row; bottom:14px; }
+  .map-first #sim-toolbar, .map-first.focus-driving #sim-toolbar { left:calc(100% + 12px); right:auto; bottom:64px; width:260px; }
 }
+
+/* Modo carrera: letra grande, sin tarjetas ni sombras. Colores fijos, aparte del modo claro u oscuro. */
+#race-hud { position:absolute; inset:0; z-index:4; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:max(20px,env(safe-area-inset-top)) 22px max(20px,env(safe-area-inset-bottom)); color:var(--race-ink); }
+#race-hud[hidden], #race-check[hidden] { display:none; }
+body[data-race="black"] { --race-bg:#000; --race-ink:#fff; --race-soft:#b4bac4; --race-line:#4a4f58; --race-accent:#d8f34a; }
+body[data-race="white"] { --race-bg:#fff; --race-ink:#000; --race-soft:#474b45; --race-line:#a5aaa0; --race-accent:#1d5c00; }
+.race-view :is(#map-search-bar,#trip-card,#ghost-hud,#drive-status,#off-route-screen,.maplibregl-ctrl-top-right,.waypoint-pin) { display:none!important; }
+.race-view, .race-view #map { background:var(--race-bg); }
+.race-top, .race-bottom { background:var(--race-bg); }
+.race-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin:-20px -22px 0; padding:20px 22px 12px; }
+.race-top>div { min-width:0; }
+#race-hud strong { font-family:var(--display); font-weight:400; line-height:1; display:block; white-space:nowrap; }
+#race-next { font-size:78px; }
+#race-next-text { display:block; margin-top:4px; font-size:21px; font-weight:600; color:var(--race-soft); overflow-wrap:anywhere; }
+#race-arrow { width:92px; height:92px; flex:none; fill:none; stroke:var(--race-accent); stroke-width:6.5; stroke-linecap:round; stroke-linejoin:round; }
+#race-arrow .head { transform-origin:24px 24px; transform:rotate(var(--turn,0deg)); }
+#race-check { pointer-events:auto; background:var(--race-bg); border:2px solid var(--race-accent); border-radius:18px; padding:14px 16px; font-size:20px; }
+#race-check p { margin:4px 0 0; font-size:16px; color:var(--race-soft); }
+#race-check div { display:flex; gap:10px; margin-top:10px; }
+.race-bottom { margin:0 -22px -20px; padding:14px 22px 20px; }
+.race-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.race-stats strong { font-size:48px; }
+.race-stats span { font-size:15px; color:var(--race-soft); }
+.race-buttons { display:flex; gap:10px; margin-top:14px; }
+#race-hud button { pointer-events:auto; flex:1; min-height:58px; border-radius:15px; border:2px solid var(--race-line); background:var(--race-bg); color:var(--race-ink); font-family:var(--display); font-size:24px; }
+#race-hud #race-color { flex:0 0 66px; }
+#race-hud #race-wikiloc, #race-hud #race-check-open { border-color:var(--race-accent); }
+.race-view #alert-banner { z-index:6; top:max(20px,env(safe-area-inset-top))!important; }
+.race-view #alert-banner:not(.off-route) { display:none!important; }
+.race-view.off-route-active .race-top { visibility:hidden; }
+#race-arrow[data-kind="away"] .stem { display:none; }
+@media (orientation:landscape) and (max-height:520px) {
+  #race-hud { right:auto; width:330px; background:var(--race-bg); }   /* el mapa se centra en el resto: RallyRaceView.follow */
+  #race-next { font-size:56px; } #race-arrow { width:64px; height:64px; } .race-stats strong { font-size:32px; }
+  #race-check { position:absolute; left:16px; right:16px; top:16px; z-index:1; }
+  .race-view #alert-banner { left:342px!important; right:12px!important; width:auto!important; }
+}
+
+/* Preguntas de la grabación y lista de recorridos */
+#drill { position:fixed; left:12px; right:12px; top:50%; transform:translateY(-50%); z-index:9000; display:flex; gap:12px; align-items:center; background:var(--night); color:var(--ink); border-radius:22px; padding:16px 18px; box-shadow:var(--shadow); }
+#drill[hidden] { display:none; }
+#drill p { margin:0; flex:1; font-size:18px; line-height:1.3; }
+#drill b { display:block; font-size:15px; color:var(--lime); }
+#drill button { min-height:56px; padding:0 20px; border:0; border-radius:16px; background:var(--lime); color:var(--on-accent); font:inherit; font-weight:700; }
+#ask-sheet { position:fixed; inset:0; z-index:10000; display:flex; align-items:flex-end; justify-content:center; padding:12px 12px max(20px,env(safe-area-inset-bottom)); background:#000000a8; }
+#ask-sheet[hidden] { display:none; }
+#ask-sheet>div { width:min(460px,100%); max-height:100%; overflow:auto; background:var(--night); color:var(--ink); border-radius:26px; padding:22px; display:grid; gap:10px; }
+#ask-title { font-size:32px; line-height:1.08; margin:0; }
+#ask-text { margin:0 0 8px; font-size:17px; line-height:1.4; color:var(--muted); white-space:pre-line; overflow-wrap:anywhere; }
+#ask-sheet button { width:100%; min-height:60px; border:0; border-radius:16px; }
+.race-line { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+#race-hud #race-end { flex:none; min-height:48px; padding:0 20px; font-size:22px; margin-left:auto; }
+#race-rec { font-size:17px; font-weight:600; color:var(--race-soft); }
+#race-rec::before { content:""; display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:9px; border:2px solid currentColor; }
+#race-rec[data-state="on"] { color:var(--race-ink); } #race-rec[data-state="on"]::before { background:#ff4b33; border-color:#ff4b33; }
+#race-rec[data-state="warn"] { color:#ff7a5c; } body[data-race="white"] #race-rec[data-state="warn"] { color:#b3290c; }
+#my-tracks h4 { font-size:22px; margin:18px 0 8px; }
+#my-tracks-list { display:grid; gap:8px; }
+#my-tracks-list>div { display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--soft); border-radius:14px; padding:12px 14px; }
+#my-tracks-list p { grid-column:1/-1; margin:0; display:grid; gap:3px; overflow-wrap:anywhere; }
+#my-tracks-list span { font-size:14px; color:var(--muted); }
+#my-tracks-list button { min-height:46px; border:0; border-radius:12px; background:var(--night); color:var(--ink); font-size:16px; font-weight:600; }

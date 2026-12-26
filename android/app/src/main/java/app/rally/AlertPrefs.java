@@ -16,18 +16,21 @@ final class AlertPrefs {
     final boolean plain;
     /** Que el teléfono también suene; si no, solo vibra. */
     final boolean sound;
+    /** Avisar también como llamada corta, para relojes sin la app de su marca. */
+    final boolean call;
 
-    private AlertPrefs(int toleranceM, AlertPolicy.Rhythm rhythm, boolean plain, boolean sound) {
-        this.toleranceM = Math.max(20, Math.min(200, toleranceM));
+    private AlertPrefs(int toleranceM, AlertPolicy.Rhythm rhythm, boolean plain, boolean sound, boolean call) {
+        this.toleranceM = Math.max(10, Math.min(200, toleranceM));
         this.rhythm = rhythm;
         this.plain = plain;
         this.sound = sound;
+        this.call = call;
     }
 
     static AlertPrefs load(Context c) {
         SharedPreferences p = prefs(c);
-        return new AlertPrefs(p.getInt("tolerance", 40), AlertPolicy.Rhythm.of(p.getString("rhythm", "NORMAL")),
-                p.getBoolean("plain", true), p.getBoolean("sound", true));
+        return new AlertPrefs(p.getInt("tolerance", 20), AlertPolicy.Rhythm.of(p.getString("rhythm", "NORMAL")),
+                p.getBoolean("plain", true), p.getBoolean("sound", true), p.getBoolean("call", true));
     }
 
     static void save(Context c, String json) throws JSONException {
@@ -35,9 +38,9 @@ final class AlertPrefs {
         AlertPrefs old = load(c);
         AlertPrefs a = new AlertPrefs(o.optInt("tolerance", old.toleranceM),
                 AlertPolicy.Rhythm.of(o.optString("rhythm", old.rhythm.name())),
-                o.optBoolean("plain", old.plain), o.optBoolean("sound", old.sound));
+                o.optBoolean("plain", old.plain), o.optBoolean("sound", old.sound), o.optBoolean("call", old.call));
         prefs(c).edit().putInt("tolerance", a.toleranceM).putString("rhythm", a.rhythm.name())
-                .putBoolean("plain", a.plain).putBoolean("sound", a.sound).apply();
+                .putBoolean("plain", a.plain).putBoolean("sound", a.sound).putBoolean("call", a.call).apply();
     }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("alerts", Context.MODE_PRIVATE); }

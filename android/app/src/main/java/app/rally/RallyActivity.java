@@ -54,7 +54,9 @@ public class RallyActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle b) {
+        AppMode.applyTheme(this);
         super.onCreate(b);
+        AppMode.applyBars(this);
         RallyNotifier.ensureChannels(this);
         notifier = new RallyNotifier(this);
         RallyStore.restore(this);
@@ -107,8 +109,8 @@ public class RallyActivity extends Activity {
         });
         col.addView(toggle);
 
-        col.addView(button("🔔  Probar alerta en el reloj (3 avisos)", new View.OnClickListener() {
-            @Override public void onClick(View v) { notifier.sendTest(); toast("Mira tu reloj: llegan 3 avisos, uno cada 6 s"); }
+        col.addView(button("🔔  Probar alerta en el reloj", new View.OnClickListener() {
+            @Override public void onClick(View v) { notifier.sendTest(); toast("Mira tu reloj: suena como si te hubieras salido, 30 segundos"); }
         }));
         col.addView(button("🔋  Quitar restricción de batería", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -174,7 +176,8 @@ public class RallyActivity extends Activity {
         CharSequence t = (d != null && d.getItemCount() > 0) ? d.getItemAt(0).coerceToText(this) : null;
         WikilocLink link = t == null ? null : WikilocLink.find(t.toString());
         if (link != null) {
-            startActivity(new Intent(this, WikilocActivity.class).putExtra(WikilocActivity.EXTRA_URL, link.url));
+            if (!Wikiloc.open(this, link)) toast("No se pudo abrir la ruta");
+            else toast(Wikiloc.installed(this) ? Wikiloc.HOW : "Descarga el GPX y ábrelo con Rally Copilot");
         } else {
             toast("Copia primero un enlace de Wikiloc (o compártelo directo a esta app)");
         }

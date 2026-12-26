@@ -24,6 +24,8 @@ function calcBearing(lat1, lon1, lat2, lon2) {
   return (b + 360) % 360;
 }
 
+function distanceText(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`; }
+
 function bearingToCardinal(deg) {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const idx = Math.round(deg / 45) % 8;
@@ -471,7 +473,7 @@ class RallyApp {
     this.ghost = new RallyGhostTracker();
 
     // Off-route hysteresis logic
-    this.thresholdM = 40.0;
+    this.thresholdM = 20;
     this.offRouteConsecutive = 0;
     this.onRouteConsecutive = 0;
     this.isOffRoute = false;
@@ -508,7 +510,7 @@ class RallyApp {
 
     // Servidor de teselas local ultra-rápido (< 10ms desde disco duro) 100% LIBRE (SIN API KEY)
     this.styles = {
-      gpx: {version:8, sources:{}, layers:[{id:'gpx-background',type:'background',paint:{'background-color':'#f2f4ed'}}]},
+      gpx: {version:8, sources:{}, layers:[{id:'gpx-background',type:'background',paint:{'background-color':'#17191e'}}]},
       satellite: {
         version: 8,
         sources: {
@@ -567,6 +569,19 @@ class RallyApp {
       }
     };
 
+    // Callejero que acompaña al modo de color; en oscuro se invierte la misma imagen, sin otro proveedor.
+    this.styles.auto = {
+      version: 8,
+      sources: { 'auto-osm': { ...this.styles.osm.sources['ecuador-osm'] } },
+      layers: [
+        { id: 'auto-background', type: 'background', paint: { 'background-color': '#17191e' } },
+        { id: 'auto-layer', type: 'raster', source: 'auto-osm', paint: {} }
+      ]
+    };
+
+    Object.assign(this.styles, RallyMaps.styles(origin));
+    this.applyMode();
+    window.addEventListener('rallymode', () => this.applyMode());
     this.initElements();
     this.initMap(ECUADOR_BOX);
     this.attachEvents();
@@ -574,6 +589,10 @@ class RallyApp {
     this.navigation = new RallyNavigation(this);
     this.cockpit = new RallyCockpit(this);
     this.trail = new RallyTrail(this);
+    this.places = new RallyPlaces(this);
+    this.raceView = new RallyRaceView(this);
+    this.recording = new RallyRecording(this);
+    this.drill = new RallyDrill(this);
     this.loadSampleOrServer();
   }
 
@@ -612,11 +631,11 @@ class RallyApp {
 
   initMap(ECUADOR_BOX) {
     this.baseStyleReady = false;
-    this.activeBaseMap = 'satellite';
+    this.activeBaseMap = 'gpx';
     // MapLibre GL configurado con Satélite Híbrido HD y Topográfico 100% Libre sin marcas de agua
     this.map = new maplibregl.Map({
       container: 'map',
-      style: this.styles.satellite,
+      style: { ...this.styles.gpx, glyphs: RallyMaps.glyphs },   // el fondo elegido se añade al cargar
       center: [-78.53, -1.17],
       zoom: 12.5,
       minZoom: 2,
@@ -627,6 +646,19 @@ class RallyApp {
       attributionControl: { compact: true }
     });
 
+    // Al girar el teléfono cambia lo que tapa la tarjeta: volver a encuadrar.
+    const reframe = () => {
+      if (this.raceView?.on) { this.raceView.follow(this.currentLon, this.currentLat, this.currentHeading, this.currentSpeed); return; }
+      if (!this.route || !this.followVehicle || this.viewTouched || this.navigation?.previewRoute) return;
+      if (document.body.classList.contains('trip-live')) {
+        if (this.currentLat) this.map.jumpTo({ center: [this.currentLon, this.currentLat] }).panBy(this.viewOffset().map(v => -v), { duration: 0 });
+      } else this.fitRoute();
+    };
+    this.map.on('resize', reframe);
+    new ResizeObserver(reframe).observe(document.getElementById('trip-card'));
+    // El mapa ignora el primer cambio de tamaño: si se gira el teléfono al abrir, quedaría a medias.
+    new ResizeObserver(() => this.map.resize()).observe(this.map.getContainer());
+    this.map.on('movestart', e => { if (e.originalEvent) this.viewTouched = true; });
     this.map.on('dragstart', () => { this.followVehicle=false; this.dom.btnFollow.classList.remove('active'); });
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
 
@@ -634,7 +666,7 @@ class RallyApp {
       const sourceIds = Object.keys(this.styles[this.activeBaseMap].sources);
       if (sourceIds.includes(event.sourceId) || sourceIds.includes(event.error?.sourceId)) {
         const status = document.getElementById('map-layer-status');
-        status.textContent = 'No se pudo cargar esta capa. Revisa la conexión o selecciona Satélite.';
+        status.textContent = 'No se pudo cargar esta capa. Revisa la conexión; tu ruta y los avisos siguen funcionando.';
         status.hidden = false;
       }
     });
@@ -650,16 +682,31 @@ class RallyApp {
     });
   }
 
+  /** Lleva el modo claro u oscuro al mapa, también en marcha y sin recargarlo. */
+  applyMode() {
+    const dark = window.rallyMode?.dark ?? true, background = { 'background-color': dark ? '#17191e' : '#f1f3ea' };
+    const paints = {
+      'gpx-background': background,
+      'auto-background': background,
+      'auto-layer': dark
+        ? { 'raster-saturation': -1, 'raster-brightness-min': 0.95, 'raster-brightness-max': 0.09 }
+        : { 'raster-saturation': -0.45, 'raster-brightness-min': 0, 'raster-brightness-max': 1 },
+      // Invertirlo estropearía el relieve: de noche solo se atenúa.
+      'tecnico-layer': { 'raster-brightness-max': dark ? 0.72 : 1 }
+    };
+    for (const layer of RallyMaps.liteLayers(dark)) paints[layer.id] = layer.paint;
+    for (const layer of ['gpx', 'auto', 'tecnico', 'lite'].flatMap(name => this.styles[name].layers)) {
+      layer.paint = paints[layer.id];
+      if (this.map?.getLayer(layer.id)) for (const [key, value] of Object.entries(layer.paint)) this.map.setPaintProperty(layer.id, key, value);
+    }
+  }
+
   setBaseMap(name) {
     const base = this.styles[name];
     if (!base || !this.baseStyleReady) return;
     this.activeBaseMap = name;
     const status = document.getElementById('map-layer-status');
     status.hidden = true;
-    if (name === 'gpx' || name === 'osm') {
-      status.textContent = name==='gpx' ? 'GPX original · sin cartografía de fondo' : 'Callejero orientativo · el trazado conserva tu GPX original';
-      status.hidden = false;
-    }
     if (name === 'topo' || name === 'terrain') {
       status.textContent = name === 'topo' ? 'Topográfico · detalle regional ampliado' : 'Relieve regional · puede omitir caminos y trochas';
       status.hidden = false;
@@ -671,9 +718,9 @@ class RallyApp {
     }
     for (const layer of base.layers) {
       if (!this.map.getLayer(layer.id)) {
-        const before = this.map.getLayer('rally-route-casing')
-          ? 'rally-route-casing' : this.map.getLayer('navigation-casing') ? 'navigation-casing' : undefined;
-        this.map.addLayer(layer, before);
+        // Siempre por debajo de cualquier línea de ruta: la del GPX y la de «Ir aquí».
+        const line = this.map.getStyle().layers.find(l => /^(rally-route|navigation)-/.test(l.id));
+        this.map.addLayer(layer, line?.id);
       }
     }
     for (const [key, style] of Object.entries(this.styles)) {
@@ -701,6 +748,7 @@ class RallyApp {
       this.dom.btn3d.innerText = this.cockpit3D ? '3D' : '2D';
       
       this.map.easeTo({
+          offset: this.viewOffset(),
         pitch: this.cockpit3D ? 55 : 0,
         bearing: this.cockpit3D ? this.currentHeading : 0,
         duration: 500
@@ -729,7 +777,7 @@ class RallyApp {
       this.followVehicle = !this.followVehicle;
       this.dom.btnFollow.classList.toggle('active', this.followVehicle);
       if (this.followVehicle && this.currentLat) {
-        this.map.flyTo({ center: [this.currentLon, this.currentLat] });
+        this.map.flyTo({ center: [this.currentLon, this.currentLat], offset: this.viewOffset() });
       }
     };
 
@@ -760,6 +808,7 @@ class RallyApp {
     fileInput.onchange = (e) => {
       const file = e.target.files[0];
       if (file) this.readGpxFile(file);
+      e.target.value = '';   // permite volver a elegir el mismo archivo
     };
 
     window.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
@@ -793,36 +842,6 @@ class RallyApp {
     // Real GPS toggle
     document.getElementById('btn-gps-toggle').onclick = () => this.toggleLiveGps();
 
-    // Descarga de mapa offline al disco local
-    const btnOffline = document.getElementById('btn-download-offline');
-    if (btnOffline) {
-      btnOffline.onclick = async () => {
-        if (!this.route) { alert('Carga primero una ruta'); return; }
-        const statusEl = document.getElementById('offline-status');
-        statusEl.innerText = '⏳ Descargando teselas de la etapa a tu disco...';
-        const lats = this.route.points.map(p => p.lat);
-        const lons = this.route.points.map(p => p.lon);
-        try {
-          const res = await fetch('/api/cache_route', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              lat_min: Math.min(...lats),
-              lat_max: Math.max(...lats),
-              lon_min: Math.min(...lons),
-              lon_max: Math.max(...lons),
-              provider: 'voyager',
-              zooms: [10, 11, 12, 13, 14]
-            })
-          });
-          const data = await res.json();
-          if(!res.ok)throw new Error(data.error || 'Descarga no disponible');
-          statusEl.innerText = `✅ ¡Listo! Se descargaron ${data.downloaded_tiles} teselas a tu disco. Funciona 100% offline.`;
-        } catch (e) {
-          statusEl.innerText = e.message || 'Error al descargar mapa offline.';
-        }
-      };
-    }
   }
 
   openModal(show) {
@@ -850,8 +869,9 @@ class RallyApp {
     const doc = parser.parseFromString(xmlText, 'text/xml');
 
     let name = fallbackName || 'Ruta Rally';
-    const nameEl = doc.querySelector('metadata > name, trk > name');
-    if (nameEl && nameEl.textContent) name = nameEl.textContent.trim();
+    // El mismo orden que usa Android al guardarla en «Mis rutas».
+    const nameEl = doc.querySelector('trk > name') || doc.querySelector('metadata > name');
+    if (nameEl?.textContent.trim()) name = nameEl.textContent.trim();
 
     const trkpts = doc.querySelectorAll('trkpt, rtept');
     if (!trkpts || trkpts.length < 2) {
@@ -892,7 +912,7 @@ class RallyApp {
     if (this.race) this.race.routeChanged();
     document.getElementById('route-name').textContent = this.route.name;
     document.getElementById('route-total').textContent = (this.route.totalM / 1000).toFixed(1) + ' km';
-    document.getElementById('remaining-km').textContent = (this.route.totalM / 1000).toFixed(1) + ' km restantes';
+    document.getElementById('remaining-km').textContent = (this.route.totalM / 1000).toFixed(1) + ' km';
     this.dom.progressBar.style.width = '0%';
     this.dom.progressPct.innerText = '0%';
     this.dom.progressKm.innerText = `0.0 / ${(this.route.totalM / 1000).toFixed(1)} km`;
@@ -904,6 +924,7 @@ class RallyApp {
 
     // Reset status
     this.lastSeg = -1;
+    this.armed = null;
     this.isOffRoute = false;
     this.offRouteConsecutive = 0;
     this.onRouteConsecutive = 0;
@@ -912,20 +933,40 @@ class RallyApp {
     console.log(`Ruta lista: ${this.route.name} (${Math.round(this.route.totalM / 1000)} km)`);
   }
 
+  /** Espacio del mapa que tapan la barra superior, los botones y la tarjeta del recorrido. */
+  viewPadding() {
+    const map = this.map.getContainer().getBoundingClientRect();
+    const card = document.getElementById(this.places?.place ? 'place-card' : 'trip-card').getBoundingClientRect();
+    if (card.width > map.width * 0.7) {   // teléfono en vertical: la tarjeta tapa la parte baja
+      const bottom = Math.min(map.bottom - card.top + 30, map.height - 220);
+      const guide = document.getElementById('nav-instruction').getBoundingClientRect();   // 0 si no se navega
+      return { top: Math.max(120, Math.min(guide.bottom - map.top + 40, map.height - bottom - 90)), right: 80, bottom, left: 60 };
+    }
+    const top = map.height > 600 ? 110 : 60;
+    return { top, right: 90, bottom: 50, left: Math.min(card.right - map.left + 50, map.width - 200) };
+  }
+
+  fitRoute() {
+    const coords = this.route.points.map(p => [p.lon, p.lat]);
+    const bounds = coords.reduce((b, coord) => b.extend(coord), new maplibregl.LngLatBounds(coords[0], coords[0]));
+    // En el siguiente cuadro la tarjeta ya tiene su tamaño final. Sin animación: otro movimiento la cortaría a medias.
+    requestAnimationFrame(() => this.map.fitBounds(bounds, {
+      padding: this.viewPadding(), pitch: this.cockpit3D ? 50 : 0, duration: 0
+    }));
+  }
+
+  /** Desplaza el centro para que la posición quede en medio de la zona visible, nunca bajo la tarjeta. */
+  viewOffset() {
+    const p = this.viewPadding();
+    return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
+  }
+
   renderRouteOnMap() {
     if (!this.route || !this.map) return;
     this.reapplyRouteLayers();
 
-    // Bounds fitting
-    const coords = this.route.points.map(p => [p.lon, p.lat]);
-    const bounds = coords.reduce((b, coord) => b.extend(coord), new maplibregl.LngLatBounds(coords[0], coords[0]));
-    
-    this.map.fitBounds(bounds, {
-      // Dejar libre lo que tapan la barra de búsqueda, los botones y la tarjeta del recorrido.
-      padding: this.map.getContainer().clientHeight > 600 ? { top: 100, right: 90, bottom: 250, left: 60 } : 60,
-      pitch: this.cockpit3D ? 50 : 0,
-      duration: 1000
-    });
+    this.viewTouched = false;
+    this.fitRoute();
   }
 
   reapplyRouteLayers() {
@@ -961,7 +1002,7 @@ class RallyApp {
       source: 'rally-route-src',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        'line-color': '#ffffff',
+        'line-color': '#15170d',
         'line-width': 10,
         'line-opacity': 0.8
       }
@@ -974,7 +1015,7 @@ class RallyApp {
       source: 'rally-route-src',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        'line-color': '#ff6a13',
+        'line-color': '#d8f34a',
         'line-width': 6,
         'line-opacity': 1.0
       }
@@ -1028,7 +1069,7 @@ class RallyApp {
   // ------------------------------------------------------------------
   onPositionUpdate(lat, lon, speedKmh, headingDeg, accuracyM = null) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
-    if (!this.simulating && Number.isFinite(accuracyM) && accuracyM > Math.max(40, this.thresholdM)) {
+    if (!this.simulating && Number.isFinite(accuracyM) && accuracyM > Math.max(50, this.thresholdM)) {
       this.offRouteConsecutive = 0;
       this.onRouteConsecutive = 0;
       this.navigation?.markUncertain();
@@ -1049,9 +1090,11 @@ class RallyApp {
     }
 
     // Follow vehicle in 3D Cockpit or 2D mode
-    if (this.followVehicle && this.map) {
+    if (this.raceView?.on) this.raceView.follow(lon, lat, headingDeg, this.currentSpeed);
+    else if (this.followVehicle && this.map) {
       if (this.cockpit3D) {
         this.map.easeTo({
+          offset: this.viewOffset(),
           center: [lon, lat],
           bearing: headingDeg,
           pitch: 55,
@@ -1059,6 +1102,7 @@ class RallyApp {
         });
       } else {
         this.map.easeTo({
+          offset: this.viewOffset(),
           center: [lon, lat],
           duration: 300
         });
@@ -1090,18 +1134,31 @@ class RallyApp {
     this.trail?.progress(proj.alongM / this.route.totalM);
     this.dom.progressKm.innerText = `${(proj.alongM / 1000).toFixed(1)} / ${(this.route.totalM / 1000).toFixed(1)} km`;
 
-    document.getElementById('remaining-km').textContent = (Math.max(0, this.route.totalM - proj.alongM) / 1000).toFixed(1) + ' km restantes';
+    document.getElementById('remaining-km').textContent = (Math.max(0, this.route.totalM - proj.alongM) / 1000).toFixed(1) + ' km';
+
+    this.raceView?.update(proj);
 
     // Off-route check with hysteresis
     const distM = proj.distM;
-    this.dom.statOffM.innerText = `${Math.round(distM)} m`;
+    this.dom.statOffM.innerText = distM < 1000 ? `${Math.round(distM)} m` : `${(distM / 1000).toFixed(1)} km`;
 
-    if (distM > this.thresholdM) {
+    // Las mismas reglas que usa el reloj (OffRouteDetector): con GPS impreciso se exige más distancia.
+    const errorM = Number.isFinite(accuracyM) ? accuracyM : 0, limitM = Math.max(this.thresholdM, errorM * 1.5);
+    const backM = Math.max(this.thresholdM * 0.625, Math.min(this.thresholdM * 0.8, 12), errorM);
+
+    this.growing = distM - this.lastOffM >= 3 ? (this.growing || 0) + 1 : 0;
+    this.lastOffM = distM;
+    const leaving = this.growing >= 2 && this.thresholdM >= 20 && errorM <= 8;
+
+    if (this.approaching(distM)) {
+      const back = calcBearing(lat, lon, proj.trackLat, proj.trackLon);
+      this.showApproach(distM, bearingToCardinal(back), back);
+    } else if (distM > (this.isOffRoute ? backM : limitM)) {
       this.offRouteConsecutive++;
       this.onRouteConsecutive = 0;
 
-      // 3 consecutive bad readings trigger ALARM
-      if (this.offRouteConsecutive >= 3) {
+      // Tres lecturas seguidas, dos si ya estás claramente lejos, o una si vienes alejándote
+      if (this.isOffRoute || this.offRouteConsecutive >= 3 || (this.offRouteConsecutive === 2 && distM > limitM * 1.5) || leaving) {
         const bearingBack = calcBearing(lat, lon, proj.trackLat, proj.trackLon);
         const cardDir = bearingToCardinal(bearingBack);
 
@@ -1142,18 +1199,43 @@ class RallyApp {
   // ------------------------------------------------------------------
   // ALERTS & SMARTWATCH SPAM
   // ------------------------------------------------------------------
+  /** Si empiezas lejos, aún vas hacia la ruta: no es un desvío. La misma regla que usa el reloj (AlertPolicy). */
+  approaching(distM) {
+    if (this.simulating) return false;
+    if (this.armed === null) this.armed = distM <= 500;
+    if (!this.armed && distM <= Math.max(this.thresholdM, 30)) { this.armed = true; this.clearOffRouteAlert(); this.dom.alertTitle.innerText = 'Llegaste a la ruta'; }
+    return !this.armed;
+  }
+
+  /** Rumbo tal como se ve: si el mapa gira contigo, la flecha gira igual. */
+  onScreen(bearingDeg) {
+    // En la vista inclinada el mapa aún está girando hacia tu rumbo: cuenta el giro final, no el del momento.
+    const turning = this.cockpit3D && this.followVehicle && !this.raceView?.on;
+    return Math.round(bearingDeg - (turning ? this.currentHeading : this.map?.getBearing?.() || 0));
+  }
+
+  showApproach(distM, cardDir, bearingDeg) {
+    this.dom.statStatus.innerText = 'HACIA LA RUTA';
+    this.dom.alertBanner.className = 'approach';
+    this.dom.alertBanner.style.display = this.cockpit?.driving ? 'flex' : 'none';
+    this.dom.alertTitle.innerText = `Ruta a ${distanceText(distM)}`;
+    this.dom.alertSub.innerText = `Está hacia el ${cardDir}. Te avisaré cuando llegues y te salgas`;
+    this.dom.alertArrow.style.transform = `rotate(${this.onScreen(bearingDeg)}deg)`;
+    this.dom.alertBearing.innerText = `${Math.round(bearingDeg)}° ${cardDir}`;
+  }
+
   triggerOffRouteAlert(distM, cardDir, bearingDeg) {
     clearTimeout(this.recoveryTimer);
     document.body.classList.add('nav-notice-active');
     document.body.classList.add('off-route-active');
     this.dom.statStatus.innerText = 'FUERA';
-    this.dom.statStatus.style.color = '#b51820';
+    this.dom.statStatus.style.color = 'var(--danger-ink)';
 
     this.dom.alertBanner.className = 'off-route';
     this.dom.alertBanner.style.display = 'flex';
-    this.dom.alertTitle.innerText = `Fuera de ruta · ${Math.round(distM)} m`;
+    this.dom.alertTitle.innerText = `Fuera de ruta · ${distanceText(distM)}`;
     this.dom.alertSub.innerText = `Vuelve hacia el ${cardDir} para retomar la traza`;
-    this.dom.alertArrow.style.transform = `rotate(${bearingDeg}deg)`;
+    this.dom.alertArrow.style.transform = `rotate(${this.onScreen(bearingDeg)}deg)`;
     this.dom.alertBearing.innerText = `${Math.round(bearingDeg)}° ${cardDir}`;
 
     this.siren.start();
@@ -1162,9 +1244,9 @@ class RallyApp {
   }
 
   updateOffRouteAlert(distM, cardDir, bearingDeg) {
-    this.dom.alertTitle.innerText = `Fuera de ruta · ${Math.round(distM)} m`;
+    this.dom.alertTitle.innerText = `Fuera de ruta · ${distanceText(distM)}`;
     this.dom.alertSub.innerText = `Vuelve hacia el ${cardDir} para retomar la traza`;
-    this.dom.alertArrow.style.transform = `rotate(${bearingDeg}deg)`;
+    this.dom.alertArrow.style.transform = `rotate(${this.onScreen(bearingDeg)}deg)`;
     this.dom.alertBearing.innerText = `${Math.round(bearingDeg)}° ${cardDir}`;
     this.notifier.updateData(distM, cardDir, bearingDeg);
   }
@@ -1174,7 +1256,7 @@ class RallyApp {
     document.body.classList.add('nav-notice-active');
     document.body.classList.remove('off-route-active');
     this.dom.statStatus.innerText = 'EN RUTA';
-    this.dom.statStatus.style.color = '#096b40';
+    this.dom.statStatus.style.color = 'var(--success)';
 
     this.dom.alertBanner.className = 'on-route-recovered';
     this.dom.alertTitle.innerText = 'Ruta recuperada';
@@ -1202,7 +1284,7 @@ class RallyApp {
     this.siren.stop();
     this.notifier.stopSpam();
     this.dom.statStatus.innerText = 'RUTA CARGADA';
-    this.dom.statStatus.style.color = '#096b40';
+    this.dom.statStatus.style.color = 'var(--success)';
     this.dom.alertBanner.style.display = 'none';
   }
 
@@ -1347,10 +1429,6 @@ class RallyApp {
       btn.innerText = 'Buscando GPS';
       btn.classList.add('active');
 
-      if ('wakeLock' in navigator) {
-        navigator.wakeLock.request('screen').catch(e => console.warn(e));
-      }
-
       this.lastSeg = -1;
       const onFix = (pos) => {
         if (this.simulating || Date.now() - pos.timestamp > 15000) return;
@@ -1399,9 +1477,9 @@ class RallyApp {
           this.dom.selectRoutes.appendChild(opt);
         });
 
-        if (data.routes.length > 0) {
-          this.loadServerRoute(data.routes[0]);
-        }
+        this.cockpit?.showSavedRoutes(data.routes);
+        const first = data.active || data.routes[0];
+        if (first) this.loadServerRoute(first);
       }
     } catch (e) {
       console.warn('Servidor local:', e);
