@@ -11,6 +11,8 @@ import android.media.RingtoneManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -79,26 +81,67 @@ public final class RallyNotifier {
     /** Aviso de desvío, con botón para silenciarlo un rato. */
     public void offRoute(double distM, String side, String cardinal, long secOff) {
         post(WatchText.title(distM), WatchText.body(side, cardinal, secOff, clock()), true);
+        insist(distM);
+    }
+
+    /** Se llama cada segundo mientras sigas fuera: el teléfono vibra a golpes y el reloj no calla hasta {@link #clearAlerts}. */
+    public void insist(double distM) {
+        pulse();
+        if (Build.VERSION.SDK_INT >= 26 && AlertPrefs.load(ctx).call) WatchCall.ring(ctx, WatchText.title(distM), distM);
     }
 
     /** Aviso suelto: ruta recuperada, sin GPS, lejos del inicio… */
     public void info(String title, String body) { post(title, body + " · " + clock(), false); }
 
+    /** Un golpe largo a máxima fuerza. Como alarma, vibra también en silencio y con la pantalla apagada. */
+    @SuppressWarnings("deprecation")
+    private void pulse() {
+        Vibrator v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+        if (v == null || !v.hasVibrator()) return;
+        AudioAttributes alarm = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build();
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(700, 255), alarm);
+        else v.vibrate(700, alarm);
+    }
+
     /** Quita las alertas de desvío que sigan en la barra. */
     public void clearAlerts() {
+        if (Build.VERSION.SDK_INT >= 26) WatchCall.stop();
         NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
         for (int id : shown) nm.cancel(id);
         shown.clear();
     }
 
-    /** Prueba: 3 avisos seguidos para comprobar que el reloj los refleja. */
+    private static final int TEST_SECONDS = 30;
+    private static RallyNotifier testing;
+    private int testSecond;
+
+    /** Lo mismo que un desvío real durante 30 s, alejándote cada vez más. Tocar otra vez lo detiene. */
     public void sendTest() {
-        for (int i = 1; i <= 3; i++) {
-            final int n = i;
-            handler.postDelayed(new Runnable() {
-                @Override public void run() { info("🔔 Prueba " + n + " de 3", "Si vibra tu reloj, todo listo"); }
-            }, (i - 1) * 6000L);
+        if (testing != null) { testing.endTest(); return; }
+        testing = this;
+        testSecond = 0;
+        handler.post(testStep);
+    }
+
+    public static boolean testing() { return testing != null; }
+
+    private final Runnable testStep = new Runnable() {
+        @Override public void run() {
+            boolean seen = Build.VERSION.SDK_INT >= 26 && testSecond > 0 && WatchCall.seen();
+            if (testSecond >= TEST_SECONDS || seen) { endTest(); return; }
+            double dist = 45 + testSecond * 5;
+            if (testSecond % 6 == 0) offRoute(dist, "a tu derecha", "N", testSecond);
+            else insist(dist);
+            testSecond++;
+            handler.postDelayed(this, 1000);
         }
+    };
+
+    private void endTest() {
+        testing = null;
+        handler.removeCallbacks(testStep);
+        clearAlerts();
+        info("✅ PRUEBA TERMINADA", "Así te avisaré si te sales");
     }
 
     private void post(String title, String body, boolean offRoute) {
@@ -113,7 +156,7 @@ public final class RallyNotifier {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, sound ? CH_ALERT : CH_ALERT_QUIET)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setColor(0xFF0F6B4A)
+                .setColor(0xFFD8F34A)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setTicker(title + ". " + body)

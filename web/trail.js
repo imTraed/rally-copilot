@@ -45,15 +45,17 @@ class RallyTrail {
     this.app = app;
     this.native = window.AndroidRally;
     this.$ = id => document.getElementById(id);
-    this.alerts = { tolerance: 40, rhythm: 'NORMAL', plain: true, sound: true };
+    this.alerts = { tolerance: 20, rhythm: 'NORMAL', plain: true, sound: true, call: true };
     try { Object.assign(this.alerts, JSON.parse(localStorage.getItem('rally-alerts') || '{}')); } catch (_) {}
+    // Antes el recomendado era 40 m: quien no lo cambió pasa al nuevo, una sola vez.
+    if (!this.alerts.v2) { if (Number(this.alerts.tolerance) === 40) this.alerts.tolerance = 20; this.alerts.v2 = true; }
     document.body.classList.toggle('is-native', Boolean(this.native?.startGuard));
     for (const key of ['tolerance', 'rhythm']) {
       const input = this.$('alert-' + key);
       input.value = String(this.alerts[key]);
       input.onchange = () => { this.alerts[key] = key === 'tolerance' ? Number(input.value) : input.value; this.saveAlerts(); };
     }
-    for (const key of ['plain', 'sound']) {
+    for (const key of ['plain', 'sound', 'call']) {
       const input = this.$('alert-' + key);
       input.checked = Boolean(this.alerts[key]);
       input.onchange = () => { this.alerts[key] = input.checked; this.saveAlerts(); };
@@ -63,7 +65,8 @@ class RallyTrail {
     this.$('watch-permission').onclick = () => this.native.notificationSettings();
     this.$('watch-battery').onclick = () => this.native.batterySettings();
     this.$('watch-console').onclick = () => this.native.raceConsole();
-    this.$('open-watch').onclick = () => { app.cockpit.prepareRally(); app.openModal(false); this.$('customize-panel').hidden = false; this.$('watch-settings').scrollIntoView({ block: 'start' }); };
+    this.$('open-watch').onclick = () => { app.navigation.showPanel(false); app.openModal(false); this.$('customize-panel').hidden = false; this.$('watch-settings').scrollIntoView({ block: 'start' }); };
+    this.$('guard-chip').onclick = () => { this.$('open-watch').click(); if (!this.guardOn) this.native?.startGuard?.(); };
     this.$('share-route').onclick = () => this.share();
     this.$('wikiloc-browse').onclick = () => this.native ? this.native.openWikiloc() : window.open('https://es.wikiloc.com/', '_blank', 'noopener');
     setInterval(() => this.refreshGuard(), 1500);
@@ -72,13 +75,22 @@ class RallyTrail {
 
   saveAlerts() {
     try { localStorage.setItem('rally-alerts', JSON.stringify(this.alerts)); } catch (_) {}
-    this.app.thresholdM = Number(this.alerts.tolerance) || 40;
+    this.app.thresholdM = Number(this.alerts.tolerance) || 20;
     this.native?.saveAlerts?.(JSON.stringify(this.alerts));
   }
 
   testWatch() {
     const status = this.$('watch-status');
-    if (this.native) { this.native.testWatch(); status.textContent = 'Enviados 3 avisos, uno cada 6 s. Bloquea la pantalla y mira tu reloj.'; return; }
+    if (this.native) {
+      if (this.app.recording?.status().recording || this.native.guardRunning?.()) { status.textContent = 'Estás siguiendo una ruta. Termínala antes de hacer la prueba.'; return; }
+      if (this.app.drill?.start()) return;
+      const stopping = this.native.testingWatch?.();
+      this.native.testWatch();
+      status.textContent = stopping ? 'Prueba detenida.' : !this.alerts.call ? 'Enviando avisos durante 30 segundos. Bloquea la pantalla y mira tu reloj.'
+        : this.native.watchConnected?.() ? 'Tu reloj sonará 30 segundos, igual que si te salieras de la ruta. Recházala en el reloj o toca otra vez el botón para parar.'
+        : 'No veo ningún reloj conectado por Bluetooth para llamadas. Conéctalo en los ajustes del teléfono y repite.';
+      return;
+    }
     if (!('Notification' in window)) { status.textContent = 'Este navegador no puede enviar avisos. Usa la app de Android.'; return; }
     this.app.notifier.sendTestSpam();
     status.textContent = 'Si aceptas las notificaciones llegarán 3 avisos. Con la pantalla apagada solo es fiable la app de Android.';
@@ -86,14 +98,21 @@ class RallyTrail {
 
   /** La vigilancia nativa acompaña al recorrido real; nunca a una simulación ni a otro destino. */
   setMode(mode) {
-    if (mode === 'rally') this.native?.startGuard?.(); else this.native?.stopGuard?.();
+    if (mode === 'rally') this.native?.startGuard?.();
+    // Con un recorrido grabándose, ir a otro destino o abrir el simulador no lo corta: solo «Detener».
+    else if (!mode || !this.app.recording?.enabled || !this.app.recording.status().recording) this.native?.stopGuard?.();
     this.refreshGuard();
   }
 
   refreshGuard() {
     if (!this.native?.guardRunning) return;
     this.guardOn = this.native.guardRunning();
-    this.$('guard-chip').hidden = !this.guardOn;
+    // Que siempre se sepa si los avisos llegarán con la pantalla apagada.
+    const chip = this.$('guard-chip'), riding = this.app.cockpit?.driving && this.app.cockpit.mode === 'rally';
+    chip.hidden = !this.guardOn && !riding;
+    const sees = this.guardOn && (this.native.guardWatching?.() ?? true);   // sin posición no puede avisar
+    chip.dataset.state = sees ? 'on' : 'off';
+    chip.textContent = sees ? (this.app.recording?.state.recording ? `Grabando · ${RecordingText.km(this.app.recording.state.meters)}` : 'Avisos activos') : this.guardOn ? 'Avisos: buscando señal' : 'Avisos: revisar';
   }
 
   async share() {
@@ -121,10 +140,10 @@ class RallyTrail {
   routeChanged() {
     const route = this.app.route, box = this.$('elevation'), heights = TrailMath.profile(route);
     box.toggleAttribute('hidden', !heights);   // en SVG no existe la propiedad .hidden
-    this.$('climb').textContent = '';
+    this.$('climb').textContent = '—';
     if (!heights) return;
-    const { up, down } = TrailMath.climb(route.points);
-    this.$('climb').textContent = `↑ ${up} m  ↓ ${down} m`;
+    const { up } = TrailMath.climb(route.points);
+    this.$('climb').textContent = `${up} m`;
     const min = Math.min(...heights), span = Math.max(30, Math.max(...heights) - min);
     const line = heights.map((h, i) => `${(i / (heights.length - 1) * 300).toFixed(1)},${(44 - (h - min) / span * 38).toFixed(1)}`).join(' L');
     for (const id of ['elevation-all', 'elevation-done']) this.$(id).setAttribute('d', `M0,48 L${line} L300,48 Z`);

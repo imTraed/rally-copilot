@@ -67,7 +67,7 @@ public final class AlertPolicy {
             if (!armed) return Event.FAR_FROM_START;
         }
         if (!armed) {
-            if (distM > thresholdM) return Event.NONE;
+            if (distM > Math.max(thresholdM, 30)) return Event.NONE;   // llegar al inicio no exige clavar la traza
             armed = true;
         }
         if (!off) {
@@ -84,6 +84,9 @@ public final class AlertPolicy {
         }
         return Event.NONE;
     }
+
+    /** El reloj debe seguir sonando entre aviso y aviso. En el ritmo suave solo suena con cada aviso. */
+    public boolean insisting(long now) { return alerting && !snoozed(now) && rhythm != Rhythm.GENTLE; }
 
     /** true si toca mandar un aviso ahora; cuenta el aviso como enviado. */
     public boolean due(long now) {

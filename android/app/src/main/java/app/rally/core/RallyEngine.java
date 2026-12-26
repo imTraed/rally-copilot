@@ -28,7 +28,7 @@ public final class RallyEngine {
             if (!hasRoute) return "Sin ruta cargada";
             if (!hasFix || route == null) return "Buscando GPS…";
             String a = route.offRoute
-                    ? "⚠️ FUERA DE RUTA " + Math.round(route.distM) + " m → " + route.direction()
+                    ? "⚠️ FUERA DE RUTA " + WatchText.distance(route.distM) + " → " + route.direction()
                     : "En ruta";
             if (ghost != null && ghost.active && !ghost.text.isEmpty()) a += " · " + ghost.text;
             return a;

@@ -1,0 +1,25 @@
+const assert = require('assert');
+const els = {}; global.document = { addEventListener() {}, getElementById: id => els[id] ||= { hidden: true, dataset: {}, replaceChildren() {}, set textContent(v) { this.t = v; }, get textContent() { return this.t; } } };
+global.document.createElement = () => ({ append() {} });
+let st = { recording: false }, wanted, shared, stops = 0, list = [];
+global.window = { AndroidRally: { recordStatus: () => JSON.stringify(st), tracks: () => JSON.stringify(list), wantRecording: v => { wanted = v; }, shareTrack: f => { shared = f; }, guardWatching: () => true, consumeFinish: () => false } };
+global.setInterval = () => 0;
+const { RecordingText: T, RallyRecording } = require('../web/recording.js');
+els['settings-stop'] = { onclick: () => { stops++; st = { recording: false, saving: false }; list = [{ file: 'a.gpx', name: 'A', meters: 37400, seconds: 4320, percent: 98, finished: true }]; } };
+assert.equal(T.detail({ meters: 37400, seconds: 4320, percent: 98 }), '37.4 km · 1 h 12 min · pasaste por el 98 % de la ruta');
+assert.equal(T.title({ finished: false, percent: 99 }), 'Recorrido guardado');
+(async () => {
+  const r = new RallyRecording({ cockpit: { driving: true } }); let p = r.before(); els['ask-yes'].onclick(); assert.equal(await p, true); assert.equal(wanted, true);
+  p = r.before(); els['ask-no'].onclick(); assert.equal(await p, true); assert.equal(wanted, false);
+  wanted = undefined; p = r.before(); r.answer(null); assert.equal(await p, false); assert.equal(wanted, undefined, 'cerrar no empieza ni cambia nada');
+  st = { recording: true, same: true }; assert.equal(await r.before(), true); assert.equal(wanted, undefined, 'si ya graba, no pregunta');
+  p = els['settings-stop'].onclick(); els['ask-no'].onclick(); await p; assert.equal(stops, 0, '«Seguir grabando» no detiene');
+  p = els['settings-stop'].onclick(); els['ask-yes'].onclick(); await new Promise(o => setTimeout(o, 700));
+  assert.equal(stops, 1); assert.equal(els['ask-title'].t, 'Ruta completa'); els['ask-yes'].onclick(); await p; assert.equal(shared, 'a.gpx');
+  let resumed = 0; const app = r.app = { route: { name: 'R' }, cockpit: { startRally: v => { assert.equal(v, true); resumed++; } } };
+  window.AndroidRally.guardRunning = () => true; r.returnUntil = Date.now() + 5000;
+  r.backToRide({ route: 'Otra' }); assert.equal(resumed, 0, 'aún no cargó esa ruta');
+  r.backToRide({ route: 'R' }); r.backToRide({ route: 'R' }); assert.equal(resumed, 1, 'vuelve una sola vez');
+  console.log('OK: preguntar, seguir, terminar y enviar.');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

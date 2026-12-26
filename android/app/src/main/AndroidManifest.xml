@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Aviso al reloj como llamada interna; no permite llamar a nadie -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
 
     <!-- Para poder abrir la app de Wikiloc si está instalada -->
     <queries>
@@ -23,14 +25,14 @@
         android:label="Rally Copilot"
         android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/AppTheme">
 
         <!-- Pantalla Principal: MAPA OFF-ROAD COMPLETO -->
         <activity
             android:name=".RallyMapActivity"
             android:exported="true"
             android:label="Rally Copilot"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -57,15 +59,23 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Cada app etiqueta el GPX a su manera. La app de Wikiloc lo manda como "file/*" -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/gpx+xml" />
                 <data android:mimeType="application/gpx" />
+                <data android:mimeType="application/vnd.gpx+xml" />
+                <data android:mimeType="application/x-gpx+xml" />
+                <data android:mimeType="application/x-gpx" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/xml" />
-                <data android:mimeType="text/xml" />
                 <data android:mimeType="application/zip" />
+                <data android:mimeType="text/gpx" />
+                <data android:mimeType="text/gpx+xml" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="file/*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -75,18 +85,16 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/gpx+xml" />
                 <data android:mimeType="application/gpx" />
+                <data android:mimeType="application/vnd.gpx+xml" />
+                <data android:mimeType="application/x-gpx+xml" />
+                <data android:mimeType="application/x-gpx" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/xml" />
+                <data android:mimeType="text/gpx" />
+                <data android:mimeType="text/gpx+xml" />
                 <data android:mimeType="text/xml" />
             </intent-filter>
         </activity>
-
-        <!-- Descargador de Wikiloc con WebView -->
-        <activity
-            android:name=".WikilocActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:label="Wikiloc" />
 
         <!-- Entrega la ruta a la app elegida al compartir, sin exponer otros archivos -->
         <provider
@@ -102,6 +110,16 @@
             android:name=".RallyService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Hace vibrar el reloj sin la app de su marca -->
+        <service
+            android:name=".WatchCall"
+            android:exported="true"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
 
     </application>
 

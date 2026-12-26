@@ -6,8 +6,9 @@ Rally Copilot - Servidor Local y API para Carrera Off-Road (Ecuador Edition)
 
 import os
 import sys
-import math
+import json
 import socket
+import time
 import urllib.request
 from pathlib import Path
 from flask import Flask, send_from_directory, jsonify, request, send_file, Response
@@ -35,6 +36,7 @@ TILE_PROVIDERS = {
     "topo": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
     "terrain": "https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}",
     "osm": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "tecnico": "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
     "esri_sat": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 }
 
@@ -88,53 +90,45 @@ def get_tile(provider, z, x, y):
         # A transparent success hides outages and leaves an apparently empty map.
         return jsonify(error='No se pudo cargar la tesela'), 502, {'Cache-Control': 'no-store'}
 
-# --- PRE-CACHE ROUTE FOR OFFLINE RACING ---
+# --- MAPA LIGERO (OpenFreeMap, datos vectoriales) ---
 
-def deg2num(lat_deg, lon_deg, zoom):
-    lat_rad = math.radians(lat_deg)
-    n = 2.0 ** zoom
-    xtile = int((lon_deg + 180.0) / 360.0 * n)
-    ytile = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
-    return (xtile, ytile)
+OFM = "https://tiles.openfreemap.org"
+_lite_template = {"url": None, "time": 0.0}
 
-@app.route("/api/cache_route", methods=["POST"])
-def cache_route_tiles():
-    """Pre-download tiles along a bounding box for full offline use."""
-    body = request.get_json() or {}
-    lat_min = float(body.get("lat_min", -1.3))
-    lat_max = float(body.get("lat_max", -0.7))
-    lon_min = float(body.get("lon_min", -78.6))
-    lon_max = float(body.get("lon_max", -78.2))
-    provider = body.get("provider", "satellite")
+def _download(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "RallyCopilot/1.0 (Ecuador Offroad)"})
+    with urllib.request.urlopen(req, timeout=8) as response:
+        return response.read()
 
-    zooms = body.get("zooms", [11, 12, 13, 14])
-    total_downloaded = 0
+def _saved(path, make_url):
+    """Sirve la copia del disco o la descarga una vez. Lo guardado funciona sin internet."""
+    if not path.exists():
+        try:
+            data = _download(make_url())
+        except Exception:
+            return jsonify(error='No se pudo cargar el mapa'), 502, {'Cache-Control': 'no-store'}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return send_file(str(path), mimetype="application/x-protobuf", max_age=604800)
 
-    prov_dir = CACHE_DIR / provider
-    prov_dir.mkdir(exist_ok=True)
-    template = TILE_PROVIDERS.get(provider, TILE_PROVIDERS["satellite"])
+def _lite_url(z, x, y):
+    # La dirección cambia con cada actualización semanal del mapa.
+    if not _lite_template["url"] or time.time() - _lite_template["time"] > 86400:
+        _lite_template.update(url=json.loads(_download(OFM + "/planet"))["tiles"][0], time=time.time())
+    return _lite_template["url"].format(z=z, x=x, y=y)
 
-    for z in zooms:
-        x_min, y_max = deg2num(lat_min, lon_min, z)
-        x_max, y_min = deg2num(lat_max, lon_max, z)
-        for x in range(min(x_min, x_max) - 1, max(x_min, x_max) + 2):
-            for y in range(min(y_min, y_max) - 1, max(y_min, y_max) + 2):
-                tile_file = prov_dir / f"{z}_{x}_{y}.png"
-                if not tile_file.exists():
-                    if provider in ["topo", "esri_sat"]:
-                        url = template.format(z=z, y=y, x=x)
-                    else:
-                        url = template.format(z=z, x=x, y=y)
-                    try:
-                        req = urllib.request.Request(url, headers={"User-Agent": "RallyCopilot/1.0"})
-                        with urllib.request.urlopen(req, timeout=3) as resp:
-                            with open(tile_file, "wb") as f:
-                                f.write(resp.read())
-                            total_downloaded += 1
-                    except Exception:
-                        pass
+@app.route("/api/tiles/lite/<int:z>/<int:x>/<int:y>.pbf")
+def get_lite_tile(z, x, y):
+    if z > 14 or x >= 2 ** z or y >= 2 ** z:
+        return jsonify(error='Tesela no válida'), 400
+    return _saved(CACHE_DIR / "lite" / f"{z}_{x}_{y}.pbf", lambda: _lite_url(z, x, y))
 
-    return jsonify({"status": "ok", "downloaded_tiles": total_downloaded})
+@app.route("/api/glyphs/<font>/<int:start>-<int:end>.pbf")
+def get_glyphs(font, start, end):
+    if font not in ("Noto Sans Regular", "Noto Sans Bold") or start % 256 or end != start + 255 or end > 65535:
+        return jsonify(error='Letra no válida'), 400
+    return _saved(CACHE_DIR / "glyphs" / f"{font}_{start}.pbf",
+                  lambda: f"{OFM}/fonts/{font.replace(' ', '%20')}/{start}-{end}.pbf")
 
 # --- API ROUTES ---
 
@@ -150,15 +144,13 @@ def import_race_results():
 
 @app.route("/api/routes", methods=["GET"])
 def list_routes():
-    files = [f.name for f in RUTAS_DIR.glob("*.gpx")]
+    files = [f.name for f in sorted(RUTAS_DIR.glob("*.gpx"), key=lambda f: f.stat().st_mtime, reverse=True)]
     return jsonify({"routes": files})
 
 @app.route("/api/routes/<path:filename>", methods=["GET"])
 def get_route(filename):
-    file_path = RUTAS_DIR / filename
-    if not file_path.exists():
-        return jsonify({"error": "Archivo no encontrado"}), 404
-    return send_file(str(file_path), mimetype="application/gpx+xml")
+    # send_from_directory impide salir de la carpeta de rutas.
+    return send_from_directory(str(RUTAS_DIR), filename, mimetype="application/gpx+xml")
 
 @app.route("/api/upload_gpx", methods=["POST"])
 def upload_gpx():

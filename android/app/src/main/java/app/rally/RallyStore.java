@@ -50,17 +50,53 @@ public final class RallyStore {
         return importGpx(c, data, displayName(c, uri));
     }
 
-    /** Importa un GPX en bytes (por ejemplo, el que descarga el WebView de Wikiloc). */
+    /** Importa un GPX en bytes (por ejemplo, el que entrega el mapa). */
     public static Route importGpx(Context c, byte[] data, String fallbackName) throws IOException {
         if (data.length > 4 && data[0] == 'P' && data[1] == 'K') data = firstGpxInZip(data);
+        // Sin la marca BOM: el mapa devuelve el texto sin ella y parecería otra ruta.
+        if (data.length > 3 && (data[0] & 255) == 0xEF && (data[1] & 255) == 0xBB && (data[2] & 255) == 0xBF) data = Arrays.copyOfRange(data, 3, data.length);
         File saved = routeFile(c);
         Route current = RallyEngine.get().route();
         // El mapa vuelve a guardar la ruta al abrirse: si es la misma, no reiniciar la vigilancia.
         if (current != null && saved.exists() && Arrays.equals(data, readAll(new FileInputStream(saved)))) return current;
         Route r = GpxParser.parse(new ByteArrayInputStream(data), fallbackName);   // valida antes de guardar
         write(saved, data);
+        keepInLibrary(c, r.name, data);
         RallyEngine.get().setRoute(r);
         return r;
+    }
+
+    // ---------------------------------------------------------------- Mis rutas
+
+    private static File library(Context c) {
+        File d = new File(dir(c), "rutas");
+        //noinspection ResultOfMethodCallIgnored
+        d.mkdirs();
+        return d;
+    }
+
+    /** Conserva cada ruta importada. Si ya había otra distinta con el mismo nombre, no la pisa. */
+    private static void keepInLibrary(Context c, String name, byte[] data) throws IOException {
+        String base = fileName(name);
+        File f = new File(library(c), base + ".gpx");
+        for (int i = 2; f.exists() && !Arrays.equals(data, readAll(new FileInputStream(f))); i++) f = new File(library(c), base + " " + i + ".gpx");
+        if (!f.exists()) write(f, data);
+        //noinspection ResultOfMethodCallIgnored
+        f.setLastModified(System.currentTimeMillis());
+    }
+
+    /** Rutas guardadas, primero la usada más recientemente. */
+    static File[] saved(Context c) {
+        File[] all = library(c).listFiles((d, n) -> n.endsWith(".gpx"));
+        if (all == null) return new File[0];
+        Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return all;
+    }
+
+    static String fileName(String route) {
+        String name = route.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+        if (name.length() > 60) name = name.substring(0, 60).trim();
+        return name.isEmpty() ? "ruta" : name;
     }
 
     public static File routeFile(Context c) { return new File(dir(c), "route.gpx"); }
@@ -78,16 +114,18 @@ public final class RallyStore {
     public static File copyForSharing(Context c) throws IOException {
         Route r = RallyEngine.get().route();
         if (r == null) throw new IOException("Carga primero una ruta");
+        return copyForSharing(c, routeFile(c), fileName(r.name) + ".gpx");
+    }
+
+    static File copyForSharing(Context c, File source, String name) throws IOException {
         File d = new File(c.getCacheDir(), "compartir");
         //noinspection ResultOfMethodCallIgnored
         d.mkdirs();
         File[] old = d.listFiles();
         //noinspection ResultOfMethodCallIgnored
         if (old != null) for (File f : old) f.delete();
-        String name = r.name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
-        if (name.length() > 60) name = name.substring(0, 60).trim();
-        File out = new File(d, (name.isEmpty() ? "ruta" : name) + ".gpx");
-        write(out, readAll(new FileInputStream(routeFile(c))));
+        File out = new File(d, name);
+        write(out, readAll(new FileInputStream(source)));
         return out;
     }
 
